@@ -18,22 +18,40 @@
 
 预计使用 Python 和 JavaScript/TypeScript；具体框架、模型、数据库与部署方式待确定。
 
-## 项目目录规划
+## Monorepo 与目录用途
 
-当前仅建立基础文档和协作配置；业务目录将在需求和技术方案确定后由团队规划，不预设具体架构。
+所有参与代码开发的成员共用本私有 GitHub 总仓库，不按人员单独建仓库或以姓名划分目录。目录按产品功能和技术职责组织；当前目录仅作轻量预留，不代表功能已实现或技术方案已确定。
 
 ```text
 .
-├── README.md
-├── CONTRIBUTING.md
+├── frontend/                   # 前端相关内容
+├── backend/                    # 后端相关内容
+├── modules/                    # 产品功能模块
+│   ├── screening/              # 癌前筛查方向
+│   ├── diagnosis_assist/       # 癌中辅助诊疗方向
+│   └── followup/               # 癌后康复和随访方向
+├── ai_models/                  # AI 模型相关代码及说明，不存放大型权重
+├── tests/                      # 测试内容
+├── docs/                       # 文档与统一协议
+│   └── collaboration-protocol.md
+├── scripts/                    # 开发与维护脚本
+├── .github/PULL_REQUEST_TEMPLATE.md
 ├── .gitignore
-└── .github/
-    └── PULL_REQUEST_TEMPLATE.md
+├── CONTRIBUTING.md
+└── README.md
 ```
 
-## 团队协作
+目录中的 `.gitkeep` 仅用于保留尚无文件的目录，后续可在加入实际内容时移除。公共接口、共享数据结构和配置通过 [统一协议管理约定](docs/collaboration-protocol.md) 在 `docs/` 中集中记录与协商；具体协议待团队确定。
 
-`main` 保存稳定版本，`develop` 用于日常集成。队员从 `develop` 创建 `feature/*` 或 `fix/*` 分支，通过 Pull Request 合并至 `develop`；项目负责人审核后再通过 Pull Request 将 `develop` 合并至 `main`。详见 [协作规范](CONTRIBUTING.md)。
+## 分支规则与团队协作
+
+- `main` 保存正式稳定版本；未经授权不得直接修改。项目负责人审核 `develop` 后，通过 PR 合并到 `main`。
+- `develop` 是日常集成分支。成员从最新的 `develop` 建立独立的 `feature/*` 分支；Bug 修复使用 `fix/*` 分支。
+- 成员主要负责事先约定的功能目录，尽量保持模块独立；涉及其他成员负责的代码时先沟通，避免随意修改。
+- 功能或修复通过 Pull Request 合并至 `develop`，由项目总控统一验收。提交前执行必要测试，并在 PR 中说明结果。
+- 涉及公共接口、共享数据结构或配置的变更，应先协调相关成员，在 `docs/` 更新统一协议，再按 PR 流程审核。
+
+详见 [团队协作规范](CONTRIBUTING.md)。不得上传患者隐私、未经授权的医学数据、密钥或大型模型权重。
 
 ## 免责声明
 
