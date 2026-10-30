@@ -1,0 +1,69 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+service-account*.json
+
+# IDE and operating system
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs, caches and temporary runtime files
+*.log
+logs/
+.cache/
+.cache-loader/
+tmp/
+temp/
+*.tmp
+*.pid
+
+# Outputs, datasets and patient materials
+outputs/
+runs/
+checkpoints/
+datasets/
+data/
+raw_data/
+patient_data/
+patients/
+
+# Model weights
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+*.hdf5
+*.safetensors
+*.tflite
