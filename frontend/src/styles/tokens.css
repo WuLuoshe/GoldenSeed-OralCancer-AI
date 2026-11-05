@@ -1,0 +1,14 @@
+:root {
+  font-family: 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif;
+  color: #17314f;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --blue: #165dd8; --blue-hover: #104baF; --blue-light: #edf4ff;
+  --ink: #17314f; --muted: #52677e; --subtle: #5b7087;
+  --line: #dce5ef; --surface: #f4f8fc; --error: #b42335;
+  --radius: 14px; --radius-small: 9px; --container: 1248px;
+  --shadow: 0 16px 44px -20px rgb(25 66 121 / 25%);
+}
+
