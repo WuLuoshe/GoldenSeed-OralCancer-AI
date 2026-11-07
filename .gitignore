@@ -73,3 +73,8 @@ patients/
 /frontend/src/data/*
 !/frontend/src/data/content.ts
 !/frontend/src/data/demoProfile.ts
+
+!/frontend/src/data/doctorNav.ts
+!/frontend/src/data/doctorNavMeta.ts
+
+!/frontend/src/data/doctorHomeDemo.ts
