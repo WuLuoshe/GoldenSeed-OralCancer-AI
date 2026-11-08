@@ -78,3 +78,7 @@ patients/
 !/frontend/src/data/doctorNavMeta.ts
 
 !/frontend/src/data/doctorHomeDemo.ts
+!/frontend/src/data/patientsDemo.ts
+
+# 第三批患者中心组件目录：根级 patients/ 规则面向数据集目录，此处明确放行前端源码
+!/frontend/src/components/doctor/patients/

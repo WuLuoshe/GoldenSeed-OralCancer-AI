@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { SidebarSimple } from '@phosphor-icons/react'
 import { doctorNavGroups } from '../../data/doctorNav'
-import { doctorModulePath } from '../../data/doctorNavMeta'
+import { doctorNavPath } from '../../data/doctorNavMeta'
 import type { DoctorNavKey } from '../../data/doctorNavMeta'
 
 type Props = {
@@ -36,7 +36,7 @@ export default function WorkspaceSidebar({ activeKey, variant, collapsed = false
                     <li key={item.key}>
                       <Link
                         className="dw-nav-link"
-                        to={doctorModulePath(item.key === 'home' ? null : item.key)}
+                        to={doctorNavPath(item.key)}
                         aria-current={active ? 'page' : undefined}
                         data-tooltip={tooltip}
                         onClick={onNavigate}

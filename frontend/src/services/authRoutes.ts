@@ -1,6 +1,6 @@
 import { isRole, roleNames, workspacePath } from './demoAdapter'
 import type { DemoSession, LoginAudience, Role } from './demoAdapter'
-import { doctorPageTitle } from '../data/doctorNavMeta'
+import { DOCTOR_PATIENTS_NEW_PATH, DOCTOR_PATIENTS_PATH, doctorPageTitle } from '../data/doctorNavMeta'
 
 export const LOGIN_ENTRY_PATH = '/login'
 export type HelpTopic = 'access' | 'password' | 'profile' | 'invitation'
@@ -41,12 +41,18 @@ export function authPageTitle(path: string, search: string, session: DemoSession
       : topic === 'invitation' ? '患者邀请与激活帮助'
       : audience === 'patient' ? '患者登录帮助' : '工作人员登录帮助'
   } else {
+    const patientRecordMatch = /^\/doctor\/patients\/[^/]+$/.test(path)
+    if (path === DOCTOR_PATIENTS_PATH || path === DOCTOR_PATIENTS_NEW_PATH || patientRecordMatch) {
+      if (session && session.role !== 'doctor') title = '无权限访问'
+      else title = path === DOCTOR_PATIENTS_PATH ? '患者中心' : path === DOCTOR_PATIENTS_NEW_PATH ? '新增患者' : '患者档案'
+    } else {
     const match = path.match(/^\/(doctor|imaging|patient)\/workspace$/)
     if (match && isRole(match[1])) {
       if (session && session.role !== match[1]) title = '无权限访问'
       else if (match[1] === 'doctor') title = doctorPageTitle(search)
       else title = roleNames[match[1]] + '工作台'
     } else title = '页面未找到'
+    }
   }
   return title + ' · 口腔智护'
 }

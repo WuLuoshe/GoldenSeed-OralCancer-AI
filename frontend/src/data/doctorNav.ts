@@ -4,6 +4,7 @@ import { doctorModuleLabel, DOCTOR_HOME_LABEL } from './doctorNavMeta'
 import type { DoctorNavKey } from './doctorNavMeta'
 
 // 八个一级导航的分组、图标与状态。名称取自 doctorNavMeta，保证与页面标题一致。
+// 患者中心自第三批开放为真实路由；其余六个模块仍为规划中占位。
 // 本阶段不设二级导航（总控决议 R10）。
 
 export type DoctorNavItem = {
@@ -26,7 +27,7 @@ export const doctorNavGroups: DoctorNavGroup[] = [
     label: '工作区',
     items: [
       { key: 'home', label: DOCTOR_HOME_LABEL, icon: House, status: 'open' },
-      { key: 'patients', label: doctorModuleLabel('patients'), icon: Users, status: 'planned' }
+      { key: 'patients', label: doctorModuleLabel('patients'), icon: Users, status: 'open' }
     ]
   },
   {

@@ -8,6 +8,7 @@ import Login from './pages/Login'
 import LoginEntry from './pages/LoginEntry'
 import { DetailPage, CareDetail, Credits, NotFound } from './pages/Details'
 import { Workspace, ConfirmProfile, AccessDenied, AccessHelp, InvitationDemo } from './pages/DemoPages'
+import { PatientCenterRoute, PatientNewRoute, PatientRecordRoute } from './pages/doctor/DoctorPatientRoutes'
 import './styles/auth-round2.css'
 
 function AuthFlow() { return <div className="auth-round2"><AuthPageEffects/><Outlet/></div> }
@@ -34,6 +35,9 @@ export default function App() {
       <Route path="staff/login" element={<Login key="staff" audience="staff"/>}/>
       <Route path="patient/login" element={<Login key="patient" audience="patient"/>}/>
       <Route path=":role/workspace" element={<Workspace/>}/>
+      <Route path="doctor/patients" element={<PatientCenterRoute/>}/>
+      <Route path="doctor/patients/new" element={<PatientNewRoute/>}/>
+      <Route path="doctor/patients/:patientId" element={<PatientRecordRoute/>}/>
     </Route>
   </Routes></SessionProvider>
 }

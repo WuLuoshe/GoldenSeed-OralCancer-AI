@@ -2,6 +2,8 @@
 // authRoutes.ts 会引用本文件生成页面标题，所以这里必须保持无副作用、无组件导入。
 
 export const DOCTOR_WORKSPACE_PATH = '/doctor/workspace'
+export const DOCTOR_PATIENTS_PATH = '/doctor/patients'
+export const DOCTOR_PATIENTS_NEW_PATH = '/doctor/patients/new'
 export const DOCTOR_HOME_LABEL = '工作台'
 export const DOCTOR_HOME_TITLE = '医生工作台'
 
@@ -35,6 +37,17 @@ export function doctorModuleFromSearch(search: string): DoctorModuleId | null {
 
 export function doctorModulePath(id: DoctorModuleId | null): string {
   return id ? `${DOCTOR_WORKSPACE_PATH}?module=${id}` : DOCTOR_WORKSPACE_PATH
+}
+
+export function doctorPatientRecordPath(patientId: string): string {
+  return `${DOCTOR_PATIENTS_PATH}/${patientId}`
+}
+
+// 侧边栏统一取路径：患者中心在第三批已是真实路由，不再走 ?module= 占位。
+export function doctorNavPath(key: DoctorNavKey): string {
+  if (key === 'home') return DOCTOR_WORKSPACE_PATH
+  if (key === 'patients') return DOCTOR_PATIENTS_PATH
+  return doctorModulePath(key)
 }
 
 // 页面标题（不含“ · 口腔智护”后缀，后缀由 authPageTitle 统一追加）。
