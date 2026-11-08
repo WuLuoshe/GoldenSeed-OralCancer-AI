@@ -67,3 +67,9 @@ patients/
 *.hdf5
 *.safetensors
 *.tflite
+
+# Frontend source modules, not datasets
+!/frontend/src/data/
+/frontend/src/data/*
+!/frontend/src/data/content.ts
+!/frontend/src/data/demoProfile.ts
