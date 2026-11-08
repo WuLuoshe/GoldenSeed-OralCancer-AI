@@ -1,5 +1,6 @@
 import { isRole, roleNames, workspacePath } from './demoAdapter'
 import type { DemoSession, LoginAudience, Role } from './demoAdapter'
+import { doctorPageTitle } from '../data/doctorNavMeta'
 
 export const LOGIN_ENTRY_PATH = '/login'
 export type HelpTopic = 'access' | 'password' | 'profile' | 'invitation'
@@ -41,8 +42,11 @@ export function authPageTitle(path: string, search: string, session: DemoSession
       : audience === 'patient' ? '患者登录帮助' : '工作人员登录帮助'
   } else {
     const match = path.match(/^\/(doctor|imaging|patient)\/workspace$/)
-    if (match && isRole(match[1])) title = session && session.role !== match[1] ? '无权限访问' : roleNames[match[1]] + '工作台'
-    else title = '页面未找到'
+    if (match && isRole(match[1])) {
+      if (session && session.role !== match[1]) title = '无权限访问'
+      else if (match[1] === 'doctor') title = doctorPageTitle(search)
+      else title = roleNames[match[1]] + '工作台'
+    } else title = '页面未找到'
   }
   return title + ' · 口腔智护'
 }

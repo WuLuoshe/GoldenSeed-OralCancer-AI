@@ -7,6 +7,7 @@ import { canAccess, isRole, roleNames } from '../services/demoAdapter'
 import { demoDestination, helpContext, helpReturnPath, loginPath } from '../services/authRoutes'
 import { useSession } from '../services/SessionContext'
 import { NotFound } from './Details'
+import DoctorWorkspace from './doctor/DoctorWorkspace'
 
 export function Workspace() {
   const { role } = useParams()
@@ -18,7 +19,8 @@ export function Workspace() {
   if (!session) return <Navigate to={loginPath(role === 'patient' ? 'patient' : 'staff')} replace/>
   if (!canAccess(session.role, role)) return <AccessDenied/>
   if (role === 'patient' && !session.profileConfirmed) return <Navigate to="/patient/confirm-profile" replace/>
-  const future = role === 'doctor' ? ['患者中心与全周期档案', '筛查、诊疗与康复业务入口', '待办与医生复核流程'] : role === 'imaging' ? ['独立影像工作区', '影像与报告协同', '与医生工作区共享基础组件'] : ['移动端优先的患者体验', '康复记录与随访入口', '具体页面布局待团队讨论']
+  if (role === 'doctor') return <DoctorWorkspace onExit={() => { setLeaving(true); setSession(null) }}/>
+  const future = role === 'imaging' ? ['独立影像工作区', '影像与报告协同', '与医生工作区共享基础组件'] : ['移动端优先的患者体验', '康复记录与随访入口', '具体页面布局待团队讨论']
   return <main className="workspace-page" id="main-content" tabIndex={-1}>
     <a className="skip-link" href="#workspace-content">跳到工作台内容</a>
     <div className="workspace-top container"><Brand/><div className="workspace-user"><span className="status-badge">{roleNames[role]} · 演示身份</span><button className="text-button" onClick={() => { setLeaving(true); setSession(null) }}><SignOut size={17}/>退出演示</button></div></div>
