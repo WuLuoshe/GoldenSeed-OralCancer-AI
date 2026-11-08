@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CaretDown, Info, User } from '@phosphor-icons/react'
 import {
   careStageFullLabels,
@@ -6,6 +7,8 @@ import {
   patientArchiveUnavailableNotice
 } from '../../../data/doctorHomeDemo'
 import { stageIcons } from './doctorHomeIcons'
+import { doctorPatientRecordPath } from '../../../data/doctorNavMeta'
+import { usePatientStore } from '../../../services/patientStore'
 
 const NARROW_QUERY = '(max-width: 768px)'
 
@@ -21,6 +24,7 @@ export default function RecentPatients() {
   const [userChoice, setUserChoice] = useState<boolean | null>(null)
   const [narrow, setNarrow] = useState(prefersCollapsed)
   const [notice, setNotice] = useState<string | null>(null)
+  const { patients } = usePatientStore()
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
@@ -56,6 +60,9 @@ export default function RecentPatients() {
           <ul>
             {doctorRecentPatients.map(patient => {
               const StageIcon = stageIcons[patient.stage]
+              const recordPath = patients.some(item => item.id === patient.patientId)
+                ? doctorPatientRecordPath(patient.patientId)
+                : null
               return (
                 <li className="dw-home__recent-item" key={patient.patientId}>
                   <span className="dw-home__recent-avatar" aria-hidden="true"><User size={17} /></span>
@@ -71,13 +78,17 @@ export default function RecentPatients() {
                   </div>
                   <div className="dw-home__recent-side">
                     <span className="dw-home__recent-visit">{patient.lastVisitLabel}</span>
-                    <button
-                      type="button"
-                      className="text-button dw-home__recent-action"
-                      onClick={() => setNotice(patientArchiveUnavailableNotice)}
-                    >
-                      查看档案
-                    </button>
+                    {recordPath ? (
+                      <Link className="text-button dw-home__recent-action" to={recordPath}>查看档案</Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-button dw-home__recent-action"
+                        onClick={() => setNotice(patientArchiveUnavailableNotice)}
+                      >
+                        查看档案
+                      </button>
+                    )}
                   </div>
                 </li>
               )
@@ -85,7 +96,7 @@ export default function RecentPatients() {
           </ul>
         )}
         <p className="dw-caption">
-          均为虚构演示患者，不含医学诊断。患者档案页面属于后续阶段，尚未开放。
+          均为虚构演示患者，不含医学诊断。已建档的演示患者可直接打开档案。
         </p>
       </div>
 
