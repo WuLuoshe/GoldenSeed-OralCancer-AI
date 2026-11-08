@@ -160,11 +160,14 @@
 }
 .dw-home__filter-select select:hover { border-color: #afc9ed; }
 
-/* 反馈条：常驻的 polite 区域 + 撤销上一步。 */
+/* 反馈条：常驻的 polite 区域 + 撤销 / 重做。 */
 .dw-home__feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 26px; }
 .dw-home__feedback-text { margin: 0; color: var(--ink); font-size: 13px; line-height: 1.7; }
 .dw-home__feedback-text:empty { display: none; }
-.dw-home__undo { margin-left: auto; white-space: nowrap; }
+.dw-home__history { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+.dw-home__undo, .dw-home__redo { white-space: nowrap; }
+/* 禁用态不再给出可点击的悬停反馈；降透明度与 not-allowed 光标来自全局 button:disabled。 */
+.dw-home__undo:disabled:hover, .dw-home__redo:disabled:hover { text-decoration: none; }
 
 /* 任务列表 */
 .dw-home__task-list { display: grid; gap: 8px; }
@@ -388,5 +391,6 @@
   .dw-home__recent-visit { justify-self: start; }
   .dw-home__recent-action { justify-self: start; min-height: 44px; }
   .dw-home__meaning-toggle { margin-left: 0; min-height: 44px; }
-  .dw-home__undo { margin-left: 0; min-height: 44px; }
+  .dw-home__history { margin-left: 0; gap: 20px; }
+  .dw-home__undo, .dw-home__redo { min-height: 44px; }
 }

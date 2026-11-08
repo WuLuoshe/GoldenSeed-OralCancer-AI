@@ -242,12 +242,12 @@ export const meaningLayers: readonly { readonly layer: string; readonly meaning:
     Object.freeze({
       layer: '演示任务处理状态',
       meaning: '这条待办在本演示列表中的处理进度。',
-      behaviour: '可操作：待处理 → 处理中 → 已处理（演示）；可撤销上一步；刷新页面即恢复。'
+      behaviour: '可操作：待处理 → 处理中 → 已处理（演示）；可连续撤销与重做；刷新页面即恢复。'
     }),
     Object.freeze({
       layer: '医学审核状态',
       meaning: '真实平台中由医生对 AI 分析做出的复核记录。',
-      behaviour: '未接入。AI 分析任务固定显示「医学审核：未接入」，不随任何操作或撤销改变。'
+      behaviour: '未接入。AI 分析任务固定显示「医学审核：未接入」，不随任何操作、撤销或重做改变。'
     }),
     Object.freeze({
       layer: '真实临床结论',
