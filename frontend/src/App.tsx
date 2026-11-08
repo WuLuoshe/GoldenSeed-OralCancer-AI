@@ -9,6 +9,7 @@ import LoginEntry from './pages/LoginEntry'
 import { DetailPage, CareDetail, Credits, NotFound } from './pages/Details'
 import { Workspace, ConfirmProfile, AccessDenied, AccessHelp, InvitationDemo } from './pages/DemoPages'
 import { PatientCenterRoute, PatientNewRoute, PatientRecordRoute } from './pages/doctor/DoctorPatientRoutes'
+import { ScreeningCenterRoute, ScreeningNewRoute, ScreeningRecordRoute } from './pages/doctor/DoctorScreeningRoutes'
 import './styles/auth-round2.css'
 
 function AuthFlow() { return <div className="auth-round2"><AuthPageEffects/><Outlet/></div> }
@@ -38,6 +39,9 @@ export default function App() {
       <Route path="doctor/patients" element={<PatientCenterRoute/>}/>
       <Route path="doctor/patients/new" element={<PatientNewRoute/>}/>
       <Route path="doctor/patients/:patientId" element={<PatientRecordRoute/>}/>
+      <Route path="doctor/screening" element={<ScreeningCenterRoute/>}/>
+      <Route path="doctor/screening/new" element={<ScreeningNewRoute/>}/>
+      <Route path="doctor/screening/:recordId" element={<ScreeningRecordRoute/>}/>
     </Route>
   </Routes></SessionProvider>
 }

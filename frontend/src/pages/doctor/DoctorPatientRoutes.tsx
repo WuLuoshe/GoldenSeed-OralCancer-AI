@@ -6,6 +6,7 @@ import { loginPath } from '../../services/authRoutes'
 import { canAccess, roleNames } from '../../services/demoAdapter'
 import { useSession } from '../../services/SessionContext'
 import { AccessDenied } from '../DemoPages'
+import type { DoctorNavKey } from '../../data/doctorNavMeta'
 import PatientCenterPage from './PatientCenterPage'
 import PatientNewPage from './PatientNewPage'
 import PatientRecordPage from './PatientRecordPage'
@@ -13,7 +14,10 @@ import PatientRecordPage from './PatientRecordPage'
 // 患者中心三条路由的保护层：复用第一批的演示会话校验（SessionContext + demoAdapter），
 // 与工作台首页共用同一个 WorkspaceShell，不另建第二套外壳（任务书 6）。
 // 未登录回员工登录页；非医生角色进入无权限页；退出演示后回登录入口。
-function DoctorPatientsFrame({ children }: { children: ReactNode }) {
+// 医生业务路由共用的保护层：复用第一批的演示会话校验（SessionContext + demoAdapter），
+// 与工作台首页共用同一个 WorkspaceShell，不另建第二套外壳。
+// activeKey 由调用方指定（患者中心 / 癌前智能筛查），默认保持第三批行为。
+export function DoctorPatientsFrame({ children, activeKey = 'patients' }: { children: ReactNode; activeKey?: DoctorNavKey }) {
   const { session, setSession } = useSession()
   const [leaving, setLeaving] = useState(false)
   if (leaving) return <Navigate to="/login" replace />
@@ -21,7 +25,7 @@ function DoctorPatientsFrame({ children }: { children: ReactNode }) {
   if (!canAccess(session.role, 'doctor')) return <AccessDenied />
   return (
     <WorkspaceShell
-      activeKey="patients"
+      activeKey={activeKey}
       roleLabel={roleNames.doctor}
       onExit={() => {
         setLeaving(true)
