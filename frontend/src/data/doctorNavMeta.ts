@@ -4,6 +4,8 @@
 export const DOCTOR_WORKSPACE_PATH = '/doctor/workspace'
 export const DOCTOR_PATIENTS_PATH = '/doctor/patients'
 export const DOCTOR_PATIENTS_NEW_PATH = '/doctor/patients/new'
+export const DOCTOR_SCREENING_PATH = '/doctor/screening'
+export const DOCTOR_SCREENING_NEW_PATH = '/doctor/screening/new'
 export const DOCTOR_HOME_LABEL = '工作台'
 export const DOCTOR_HOME_TITLE = '医生工作台'
 
@@ -43,10 +45,16 @@ export function doctorPatientRecordPath(patientId: string): string {
   return `${DOCTOR_PATIENTS_PATH}/${patientId}`
 }
 
+export function doctorScreeningRecordPath(recordId: string): string {
+  return `${DOCTOR_SCREENING_PATH}/${recordId}`
+}
+
 // 侧边栏统一取路径：患者中心在第三批已是真实路由，不再走 ?module= 占位。
 export function doctorNavPath(key: DoctorNavKey): string {
   if (key === 'home') return DOCTOR_WORKSPACE_PATH
   if (key === 'patients') return DOCTOR_PATIENTS_PATH
+  // 癌前智能筛查自第四批开放为真实路由，不再走 ?module= 占位。
+  if (key === 'screening') return DOCTOR_SCREENING_PATH
   return doctorModulePath(key)
 }
 

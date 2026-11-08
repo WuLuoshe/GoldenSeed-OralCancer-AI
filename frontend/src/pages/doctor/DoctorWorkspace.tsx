@@ -2,7 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import DoctorHome from '../../components/doctor/DoctorHome'
 import ModulePlaceholder from '../../components/doctor/ModulePlaceholder'
 import WorkspaceShell from '../../components/doctor/WorkspaceShell'
-import { DOCTOR_PATIENTS_PATH, doctorModuleFromSearch } from '../../data/doctorNavMeta'
+import { DOCTOR_PATIENTS_PATH, DOCTOR_SCREENING_PATH, doctorModuleFromSearch } from '../../data/doctorNavMeta'
 import { roleNames } from '../../services/demoAdapter'
 import '../../styles/doctor-workspace.css'
 
@@ -15,6 +15,8 @@ export default function DoctorWorkspace({ onExit }: { onExit: () => void }) {
 
   // 患者中心在第三批已是真实路由：旧的 ?module=patients 链接（含首页入口）重定向过去。
   if (moduleId === 'patients') return <Navigate to={DOCTOR_PATIENTS_PATH} replace />
+  // 癌前智能筛查在第四批开放为真实路由：旧的 ?module=screening 链接同样重定向。
+  if (moduleId === 'screening') return <Navigate to={DOCTOR_SCREENING_PATH} replace />
 
   return (
     <WorkspaceShell activeKey={moduleId ?? 'home'} roleLabel={roleNames.doctor} onExit={onExit}>

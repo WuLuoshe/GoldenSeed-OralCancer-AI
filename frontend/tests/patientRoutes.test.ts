@@ -17,9 +17,11 @@ describe('患者中心路由标题与导航路径', () => {
     expect(authPageTitle('/doctor/patients', '', imaging)).toBe('无权限访问 · 口腔智护')
   })
 
-  it('侧边栏患者中心指向真实路由，其余模块仍走 ?module=', () => {
+  // 第四批起癌前智能筛查开放为真实路由；其余未开放模块仍走 ?module= 占位。
+  it('侧边栏患者中心与癌前筛查指向真实路由，其余模块仍走 ?module=', () => {
     expect(doctorNavPath('patients' as DoctorNavKey)).toBe('/doctor/patients')
     expect(doctorNavPath('home' as DoctorNavKey)).toBe('/doctor/workspace')
-    expect(doctorNavPath('screening' as DoctorNavKey)).toBe('/doctor/workspace?module=screening')
+    expect(doctorNavPath('screening' as DoctorNavKey)).toBe('/doctor/screening')
+    expect(doctorNavPath('diagnosis' as DoctorNavKey)).toBe('/doctor/workspace?module=diagnosis')
   })
 })

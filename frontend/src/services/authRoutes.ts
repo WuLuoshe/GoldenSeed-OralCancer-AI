@@ -1,6 +1,12 @@
 import { isRole, roleNames, workspacePath } from './demoAdapter'
 import type { DemoSession, LoginAudience, Role } from './demoAdapter'
-import { DOCTOR_PATIENTS_NEW_PATH, DOCTOR_PATIENTS_PATH, doctorPageTitle } from '../data/doctorNavMeta'
+import {
+  DOCTOR_PATIENTS_NEW_PATH,
+  DOCTOR_PATIENTS_PATH,
+  DOCTOR_SCREENING_NEW_PATH,
+  DOCTOR_SCREENING_PATH,
+  doctorPageTitle
+} from '../data/doctorNavMeta'
 
 export const LOGIN_ENTRY_PATH = '/login'
 export type HelpTopic = 'access' | 'password' | 'profile' | 'invitation'
@@ -41,6 +47,12 @@ export function authPageTitle(path: string, search: string, session: DemoSession
       : topic === 'invitation' ? '患者邀请与激活帮助'
       : audience === 'patient' ? '患者登录帮助' : '工作人员登录帮助'
   } else {
+    // 筛查三条路由：先判 new，再判记录正则，避免 new 被当作 recordId（第三批同款做法）。
+    const screeningRecordMatch = path !== DOCTOR_SCREENING_NEW_PATH && /^\/doctor\/screening\/[^/]+$/.test(path)
+    if (path === DOCTOR_SCREENING_PATH || path === DOCTOR_SCREENING_NEW_PATH || screeningRecordMatch) {
+      if (session && session.role !== 'doctor') title = '无权限访问'
+      else title = path === DOCTOR_SCREENING_PATH ? '癌前智能筛查' : path === DOCTOR_SCREENING_NEW_PATH ? '新建筛查记录' : '筛查记录详情'
+    } else {
     const patientRecordMatch = /^\/doctor\/patients\/[^/]+$/.test(path)
     if (path === DOCTOR_PATIENTS_PATH || path === DOCTOR_PATIENTS_NEW_PATH || patientRecordMatch) {
       if (session && session.role !== 'doctor') title = '无权限访问'
@@ -52,6 +64,7 @@ export function authPageTitle(path: string, search: string, session: DemoSession
       else if (match[1] === 'doctor') title = doctorPageTitle(search)
       else title = roleNames[match[1]] + '工作台'
     } else title = '页面未找到'
+    }
     }
   }
   return title + ' · 口腔智护'

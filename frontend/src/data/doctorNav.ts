@@ -4,7 +4,7 @@ import { doctorModuleLabel, DOCTOR_HOME_LABEL } from './doctorNavMeta'
 import type { DoctorNavKey } from './doctorNavMeta'
 
 // 八个一级导航的分组、图标与状态。名称取自 doctorNavMeta，保证与页面标题一致。
-// 患者中心自第三批开放为真实路由；其余六个模块仍为规划中占位。
+// 患者中心自第三批、癌前智能筛查自第四批开放为真实路由；其余五个模块仍为规划中占位。
 // 本阶段不设二级导航（总控决议 R10）。
 
 export type DoctorNavItem = {
@@ -34,7 +34,7 @@ export const doctorNavGroups: DoctorNavGroup[] = [
     id: 'lifecycle',
     label: '全周期业务',
     items: [
-      { key: 'screening', label: doctorModuleLabel('screening'), icon: Scan, status: 'planned' },
+      { key: 'screening', label: doctorModuleLabel('screening'), icon: Scan, status: 'open' },
       { key: 'diagnosis', label: doctorModuleLabel('diagnosis'), icon: Cube, status: 'planned' },
       { key: 'rehabilitation', label: doctorModuleLabel('rehabilitation'), icon: Heartbeat, status: 'planned' }
     ]
