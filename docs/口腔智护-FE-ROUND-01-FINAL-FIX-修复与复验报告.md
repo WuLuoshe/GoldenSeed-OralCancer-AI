@@ -58,7 +58,7 @@
 | P3-02 | `frontend/src/components/doctor/home/BusinessEntryPanel.tsx`、`frontend/src/data/doctorHomeDemo.ts`、`frontend/src/styles/doctor-home.css`、`frontend/tests/doctorHomeModel.test.ts` | `70d5ad82d810e6fa3f4879e2e412ea4f2a7c8988` |
 | P3-03 | `frontend/src/components/doctor/WorkspaceTopbar.tsx`、`frontend/tests/workspaceTopbar.test.ts`、`frontend/tests/browser/doctorIdentityRegression.mjs` | `23c2bdfba98e516390582d353cdc171dbbe43766` |
 
-另一个文档提交包含本报告及新证据目录；其 SHA 以分支最终 `git log` 为准，避免报告自引用提交哈希。
+文档主提交 `d087e5f` 包含本报告及新证据目录。随后仅规范类型检查日志的尾部空白，并补记最终核验：原产物清单 SHA256 差异数为 0；修复工作区干净；全部增量 `git diff fc03fb8 HEAD --check` 通过。未改写任何提交。
 
 ## 4. 自动化检查
 
