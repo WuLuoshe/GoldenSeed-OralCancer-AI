@@ -1,7 +1,10 @@
 * { box-sizing: border-box; }
 /* 锚点偏移只由粘性头部高度决定，单一来源，避免与 .section 的 scroll-margin 叠加。 */
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--site-header-height) + 16px); }
-body { margin: 0; min-width: 320px; font-size: 15px; line-height: 1.8; }
+/* 320px 是设计下限，但不能比可用布局宽度更宽：经典垂直滚动条占 10px 时
+   clientWidth 只有 310，固定的 min-width: 320px 会让整页出现 10px 横向滚动
+   （P3-01 实测根因）。min() 保证下限永远不超过实际可用宽度。 */
+body { margin: 0; min-width: min(320px, 100%); font-size: 15px; line-height: 1.8; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
