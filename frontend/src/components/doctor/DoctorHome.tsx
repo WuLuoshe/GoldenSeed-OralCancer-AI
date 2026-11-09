@@ -147,11 +147,13 @@ export default function DoctorHome() {
             onClearFilters={onClearFilters}
             panelRef={taskPanelRef}
           />
+          {/* 最近访问患者跟在待办任务之后：它是医生处理完待办后最自然的下一个动作，
+              放在主栏也补上了任务列表结束后的整块空白（FE-03）。 */}
+          <RecentPatients />
         </div>
 
         <div className="dw-home__aside">
           <PatientActivity />
-          <RecentPatients />
           <PatientDistribution />
           <BusinessEntryPanel />
         </div>
