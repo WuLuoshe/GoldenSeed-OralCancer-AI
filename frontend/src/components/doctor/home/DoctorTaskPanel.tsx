@@ -25,6 +25,8 @@ type Props = {
   announcement: string
   undoAvailable: boolean
   redoAvailable: boolean
+  /** 全量任务是否存在可批量恢复的差异，不使用筛选后的 tasks 判断。 */
+  resetAvailable: boolean
   /** 下一步撤销会动到什么，写进 title 与 aria-label；没有可撤销操作时为 null。 */
   undoDescription: string | null
   /** 下一步重做会动到什么；没有可重做操作时为 null。 */
@@ -58,6 +60,7 @@ export default function DoctorTaskPanel({
   announcement,
   undoAvailable,
   redoAvailable,
+  resetAvailable,
   undoDescription,
   redoDescription,
   onKindFilter,
@@ -151,6 +154,17 @@ export default function DoctorTaskPanel({
         <p className="dw-home__feedback-text" role="status" aria-live="polite">{announcement}</p>
         {/* 撤销与重做常驻并禁用，而不是消失：反馈条高度不跳动，焦点也不会因为按钮被移除而丢失。 */}
         <div className="dw-home__history">
+          {/* 批量恢复与单步撤销职责不同，三项操作均常驻，禁用态由各自能力决定。 */}
+          <button
+            type="button"
+            className="text-button dw-home__reset"
+            onClick={onReset}
+            disabled={!resetAvailable}
+            title={resetAvailable ? '将全部任务恢复为初始演示状态，可整体撤销' : '当前已是初始演示状态'}
+          >
+            <ArrowCounterClockwise size={17} aria-hidden="true" />
+            恢复演示数据
+          </button>
           <button
             type="button"
             className="text-button dw-home__undo"
@@ -188,10 +202,6 @@ export default function DoctorTaskPanel({
           <p className="dw-caption">
             这只是本页的演示状态，不代表医学审核完成，也没有写入任何记录。
           </p>
-          <button type="button" className="button button-secondary button-small" onClick={onReset}>
-            <ArrowCounterClockwise size={17} aria-hidden="true" />
-            恢复演示数据
-          </button>
         </div>
       ) : (
         <div className="dw-home__empty">

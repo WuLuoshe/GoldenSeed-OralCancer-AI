@@ -27,6 +27,7 @@ import {
   nextUndoEntry,
   redoStep,
   resetAsTransaction,
+  statusOf,
   undoStep,
   visibleTasks
 } from '../../services/doctorHomeModel'
@@ -49,6 +50,8 @@ export default function DoctorHome() {
   const taskPanelRef = useRef<HTMLElement>(null)
 
   const statuses = history.statuses
+  // 批量重置能力取决于全量状态差异，与当前筛选、撤销栈是否为空无关。
+  const resetAvailable = doctorDemoTasks.some(task => statusOf(task.id, statuses) !== task.initialStatus)
   const kindCounts = useMemo(() => countByKind(), [])
   const stats = useMemo(() => computeStats(doctorDemoTasks, statuses), [statuses])
   const summary = useMemo(() => computeSummary(doctorDemoTasks, statuses), [statuses])
@@ -136,6 +139,7 @@ export default function DoctorHome() {
             announcement={announcement}
           undoAvailable={canUndo(history)}
           redoAvailable={canRedo(history)}
+            resetAvailable={resetAvailable}
           undoDescription={describeEntry(nextUndoEntry(history))}
           redoDescription={describeEntry(nextRedoEntry(history))}
             onKindFilter={onKindFilter}
