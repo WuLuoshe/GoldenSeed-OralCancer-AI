@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   MEDICAL_REVIEW_NOT_CONNECTED,
+  doctorBusinessEntries,
   doctorDemoTasks,
   medicalReviewLabel,
   managedPatientTotal
 } from '../src/data/doctorHomeDemo'
+import { doctorNavPath } from '../src/data/doctorNavMeta'
 import type { DoctorDemoTask } from '../src/data/doctorHomeDemo'
 import {
   HISTORY_LIMIT,
@@ -89,6 +91,22 @@ describe('医生首页演示数据完整性', () => {
     expect(statusOf('T10', statuses)).toBe('in-progress')
     expect(doctorDemoTasks.filter(t => statusOf(t.id, statuses) === 'pending')).toHaveLength(12)
     expect(doctorDemoTasks.filter(t => statusOf(t.id, statuses) === 'done')).toHaveLength(0)
+  })
+
+  // P3-02：首页业务入口的状态必须与侧边栏 doctorNav.ts 一致——只有筛查是开放项。
+  it('业务入口只有癌前筛查为开放态，且直接指向真实筛查路由', () => {
+    const byId = new Map(doctorBusinessEntries.map(entry => [entry.moduleId, entry]))
+    expect(byId.get('screening')?.status).toBe('open')
+    expect(byId.get('screening')?.statusLabel).toBe('演示开放')
+    expect(byId.get('screening')?.actionLabel).toBe('进入筛查')
+    expect(doctorNavPath('screening')).toBe('/doctor/screening')
+
+    for (const id of ['diagnosis', 'rehabilitation'] as const) {
+      expect(byId.get(id)?.status).toBe('planned')
+      expect(byId.get(id)?.statusLabel).toBe('规划中')
+      expect(byId.get(id)?.actionLabel).toBeNull()
+      expect(doctorNavPath(id)).toBe(`/doctor/workspace?module=${id}`)
+    }
   })
 })
 

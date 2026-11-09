@@ -365,7 +365,8 @@
 .dw-home__entry {
   display: grid;
   gap: 10px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* 图标 / 文案 / 操作文字 / 箭头：开放项显示「进入筛查」，箭头保持在最后一列。 */
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   min-height: 44px;
   padding: 9px 12px;
@@ -379,6 +380,19 @@
 .dw-home__entry-text { display: grid; gap: 2px; min-width: 0; }
 .dw-home__entry-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 500; }
 .dw-home__entry-summary { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.dw-home__entry-open-tag {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border: 1px solid #a9d8bb;
+  border-radius: 6px;
+  background: #eaf7ef;
+  color: #1c6b3c;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.dw-home__entry-action { color: var(--blue); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .dw-home__entry-arrow { color: var(--subtle); }
 .dw-home__entry:hover .dw-home__entry-arrow { color: var(--blue); }
 
