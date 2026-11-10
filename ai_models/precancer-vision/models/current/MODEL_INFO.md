@@ -19,6 +19,7 @@ letterbox + 多尺度 TTA，配套温度校准、保形预测、质量门控、�
 | 文件 | `models/current/best.pt` |
 | 大小 | 326.8 MB |
 | **MD5** | **`1C56A58A3780DF9870EF01BB9B062981`** |
+| **下载地址** | [Release model-v1.5](https://github.com/WuLuoshe/GoldenSeed-OralCancer-AI/releases/tag/model-v1.5)（`best.pt`，326.8 MB） · [直链](https://github.com/WuLuoshe/GoldenSeed-OralCancer-AI/releases/download/model-v1.5/best.pt) |
 | 来源 | `runs/planB/seed8_20261105-1200/best.pt` |
 | 预训练权重 | `runs/merged/merged-sqrt_seed8_20261105-1141/best.pt` |
 | 上一版备份 | `models/archive/v1.4-smart-only.pt` |
