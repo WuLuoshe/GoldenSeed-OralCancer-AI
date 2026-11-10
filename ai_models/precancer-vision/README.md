@@ -40,6 +40,12 @@ pip install -r requirements.txt
 
 ## 4. 权重怎么处理（三选一）
 
+> ✅ **已发布（2026-11-10）**：权重已作为 Release 附件上传，直接下载即可。
+> 页面：https://github.com/WuLuoshe/GoldenSeed-OralCancer-AI/releases/tag/model-v1.5
+> 文件：`best.pt`（326.8 MB）｜ MD5 `1C56A58A3780DF9870EF01BB9B062981`
+> 下载后放到 `models/current/best.pt`，即可用本目录的 `src/predict.py` / `src/server.py` 推理。
+> 以下三种方案保留，作为无外网部署或必须入库时的备选。
+
 **方案 A：GitHub Release 附件（推荐，最简单）**
 
 1. 在仓库页面 `Releases → Draft a new release`，tag 例如 `model-v1.5`；
