@@ -200,20 +200,33 @@ export const doctorStageCounts: readonly DoctorStageCount[] = Object.freeze(stag
 // ---------- 三大业务入口 ----------
 
 export type DoctorBusinessEntry = {
-  /** 复用第一批已有导航标识，跳转目标是已存在的「规划中」说明面板，不新增路由。 */
+  /** 复用第一批已有导航标识。开放项走真实路由，规划项走 ?module= 说明面板（P3-02）。 */
   readonly moduleId: Extract<DoctorModuleId, 'screening' | 'diagnosis' | 'rehabilitation'>
   readonly stage: CareStageId
   readonly title: string
   readonly summary: string
+  /** 与侧边栏 doctorNav.ts 的 open/planned 口径保持一致。 */
+  readonly status: 'open' | 'planned'
+  /** 入口上的状态标签文字。 */
+  readonly statusLabel: string
+  /** 开放项的操作文字；规划项没有真实页面可进，保持为 null。 */
+  readonly actionLabel: string | null
 }
 
 const businessEntries: DoctorBusinessEntry[] = [
-  { moduleId: 'screening', stage: 'pre', title: '癌前智能筛查', summary: '口腔影像辅助识别、病变动态追踪和多模态辅助分诊。' },
-  { moduleId: 'diagnosis', stage: 'on', title: '癌中辅助诊疗', summary: '病例与报告管理、CT 三维影像浏览及辅助病灶定位。' },
-  { moduleId: 'rehabilitation', stage: 'post', title: '癌后康复管理', summary: '康复计划、训练记录及随访管理。' }
+  { moduleId: 'screening', stage: 'pre', title: '癌前智能筛查', summary: '口腔影像辅助识别、病变动态追踪和多模态辅助分诊。', status: 'open', statusLabel: '演示开放', actionLabel: '进入筛查' },
+  { moduleId: 'diagnosis', stage: 'on', title: '癌中辅助诊疗', summary: '病例与报告管理、CT 三维影像浏览及辅助病灶定位。', status: 'planned', statusLabel: '规划中', actionLabel: null },
+  { moduleId: 'rehabilitation', stage: 'post', title: '癌后康复管理', summary: '康复计划、训练记录及随访管理。', status: 'planned', statusLabel: '规划中', actionLabel: null }
 ]
 
 export const doctorBusinessEntries: readonly DoctorBusinessEntry[] = Object.freeze(businessEntries.map(item => Object.freeze(item)))
+
+/** 业务入口面板头部标签：三个入口状态不再统一，头部只陈述已经开放的那一项。 */
+export const businessEntriesHeadTag = '筛查已开放演示'
+
+/** 业务入口面板底部说明（P3-02 确认文案）。 */
+export const businessEntriesNote =
+  '癌前筛查中心已开放演示，癌中辅助诊疗与癌后康复管理仍处于规划阶段。当前展示为演示数据，不代表真实医疗服务已经上线。'
 
 // ---------- 固定说明文案（数据口径与医学边界） ----------
 
@@ -242,12 +255,12 @@ export const meaningLayers: readonly { readonly layer: string; readonly meaning:
     Object.freeze({
       layer: '演示任务处理状态',
       meaning: '这条待办在本演示列表中的处理进度。',
-      behaviour: '可操作：待处理 → 处理中 → 已处理（演示）；可撤销上一步；刷新页面即恢复。'
+      behaviour: '可操作：待处理 → 处理中 → 已处理（演示）；可连续撤销与重做；刷新页面即恢复。'
     }),
     Object.freeze({
       layer: '医学审核状态',
       meaning: '真实平台中由医生对 AI 分析做出的复核记录。',
-      behaviour: '未接入。AI 分析任务固定显示「医学审核：未接入」，不随任何操作或撤销改变。'
+      behaviour: '未接入。AI 分析任务固定显示「医学审核：未接入」，不随任何操作、撤销或重做改变。'
     }),
     Object.freeze({
       layer: '真实临床结论',

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Eye, EyeSlash, User, LockKey, Stethoscope, Cube, Heart, SpinnerGap, Info } from '@phosphor-icons/react'
 import Brand from '../components/Brand'
-import MedicalVisual from '../components/MedicalVisual'
+import AuthRoleIllustration from '../components/AuthRoleIllustration'
 import { useSession } from '../services/SessionContext'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, demoAdapter, REMEMBER_KEY, rememberedAccount, roleNames } from '../services/demoAdapter'
 import type { LoginAudience, Role } from '../services/demoAdapter'
@@ -57,7 +57,8 @@ export default function Login({ audience }: { audience: LoginAudience }) {
       <section className="auth-brand-panel">
         <div className="auth-brand-top"><Brand/><Link to="/" className="text-link"><ArrowLeft size={16}/>返回首页</Link></div>
         <div className="auth-brand-copy"><span className="english-label">MEDICINE MEETS INTELLIGENCE</span><h2>让专业与关怀，<br/>贯穿每一程。</h2><p>从早期筛查到康复随访，<br/>连接医学、智能与持续的健康管理。</p></div>
-        <MedicalVisual compact/>
+          {/* 角色化左侧视觉：工作人员入口看到医生，患者入口看到就诊者（FE-05）。 */}
+          <AuthRoleIllustration audience={audience} />
         <div className="auth-brand-bottom"><span>口腔癌全周期智能辅助系统</span><Link to="/credits">素材来源与授权</Link></div>
       </section>
       <main className="auth-form-panel" id="main-content" tabIndex={-1}>

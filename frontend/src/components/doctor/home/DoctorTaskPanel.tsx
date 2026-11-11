@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Ref } from 'react'
-import { ArrowCounterClockwise, CaretDown, Info } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise, CaretDown, Info } from '@phosphor-icons/react'
 import {
   demoStatusFilterLabels,
   meaningLayers,
@@ -24,10 +24,18 @@ type Props = {
   undoneCount: number
   announcement: string
   undoAvailable: boolean
+  redoAvailable: boolean
+  /** 全量任务是否存在可批量恢复的差异，不使用筛选后的 tasks 判断。 */
+  resetAvailable: boolean
+  /** 下一步撤销会动到什么，写进 title 与 aria-label；没有可撤销操作时为 null。 */
+  undoDescription: string | null
+  /** 下一步重做会动到什么；没有可重做操作时为 null。 */
+  redoDescription: string | null
   onKindFilter: (kind: TaskKindFilter) => void
   onStatusFilter: (status: TaskStatusFilter) => void
   onAdvance: (task: DoctorDemoTask) => void
   onUndo: () => void
+  onRedo: () => void
   onReset: () => void
   onClearFilters: () => void
   panelRef: Ref<HTMLElement>
@@ -41,7 +49,7 @@ function kindFilterLabel(kind: TaskKindFilter): string {
 }
 
 // 首页的操作中心：分类筛选 + 状态筛选可组合使用，行内推进演示状态，
-// 并提供「撤销上一步」。所有反馈走同一个 aria-live 区域，不弹模态框。
+// 并提供多级撤销与重做。所有反馈走同一个 aria-live 区域，不弹模态框。
 export default function DoctorTaskPanel({
   tasks,
   statuses,
@@ -51,10 +59,15 @@ export default function DoctorTaskPanel({
   undoneCount,
   announcement,
   undoAvailable,
+  redoAvailable,
+  resetAvailable,
+  undoDescription,
+  redoDescription,
   onKindFilter,
   onStatusFilter,
   onAdvance,
   onUndo,
+  onRedo,
   onReset,
   onClearFilters,
   panelRef
@@ -139,12 +152,42 @@ export default function DoctorTaskPanel({
       {/* 常驻的 polite 区域：条件渲染会让读屏器漏掉第一条播报。 */}
       <div className="dw-home__feedback">
         <p className="dw-home__feedback-text" role="status" aria-live="polite">{announcement}</p>
-        {undoAvailable && (
-          <button type="button" className="text-button dw-home__undo" onClick={onUndo}>
+        {/* 撤销与重做常驻并禁用，而不是消失：反馈条高度不跳动，焦点也不会因为按钮被移除而丢失。 */}
+        <div className="dw-home__history">
+          {/* 批量恢复与单步撤销职责不同，三项操作均常驻，禁用态由各自能力决定。 */}
+          <button
+            type="button"
+            className="text-button dw-home__reset"
+            onClick={onReset}
+            disabled={!resetAvailable}
+            title={resetAvailable ? '将全部任务恢复为初始演示状态，可整体撤销' : '当前已是初始演示状态'}
+          >
             <ArrowCounterClockwise size={17} aria-hidden="true" />
-            撤销上一步
+            恢复演示数据
           </button>
-        )}
+          <button
+            type="button"
+            className="text-button dw-home__undo"
+            onClick={onUndo}
+            disabled={!undoAvailable}
+            title={undoAvailable && undoDescription ? `撤销上一步：${undoDescription}` : '没有可撤销的演示操作'}
+            aria-label={undoAvailable && undoDescription ? `撤销上一步：${undoDescription}` : '撤销上一步，当前没有可撤销的演示操作'}
+          >
+            <ArrowCounterClockwise size={17} aria-hidden="true" />
+            撤销
+          </button>
+          <button
+            type="button"
+            className="text-button dw-home__redo"
+            onClick={onRedo}
+            disabled={!redoAvailable}
+            title={redoAvailable && redoDescription ? `重做上一步：${redoDescription}` : '没有可重做的演示操作'}
+            aria-label={redoAvailable && redoDescription ? `重做上一步：${redoDescription}` : '重做上一步，当前没有可重做的演示操作'}
+          >
+            <ArrowClockwise size={17} aria-hidden="true" />
+            重做
+          </button>
+        </div>
       </div>
 
       {tasks.length > 0 ? (
@@ -159,10 +202,6 @@ export default function DoctorTaskPanel({
           <p className="dw-caption">
             这只是本页的演示状态，不代表医学审核完成，也没有写入任何记录。
           </p>
-          <button type="button" className="button button-secondary button-small" onClick={onReset}>
-            <ArrowCounterClockwise size={17} aria-hidden="true" />
-            恢复演示数据
-          </button>
         </div>
       ) : (
         <div className="dw-home__empty">
