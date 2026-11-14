@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "口腔智护-癌前病变追踪数据模型",
+  "type": "object",
+  "description": "按患者ID → 病灶ID → 时间点组织多时点口腔影像",
+  "required": ["patient_id", "lesions"],
+  "properties": {
+    "patient_id": {"type": "string", "description": "格式 P0001"},
+    "lesions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["lesion_id", "category", "timepoints"],
+        "properties": {
+          "lesion_id": {"type": "string", "description": "格式 P0001-L01"},
+          "category": {"type": "string", "enum": ["Normal","OLK","OLP","OSF","OCA"]},
+          "timepoints": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "required": ["t_id","timestamp","image_path","label"],
+              "properties": {
+                "t_id": {"type": "string", "description": "格式 T01"},
+                "timestamp": {"type": "string", "format": "date"},
+                "image_path": {"type": "string"},
+                "label": {"type": "integer", "enum": [1,2,3,4,5]},
+                "vlm_probs": {
+                  "type": "array",
+                  "description": "SigLIP2自动标注输出 [Normal,OLK,OLP,OSF,OCA]",
+                  "items": {"type": "number"}
+                },
+                "quality": {
+                  "type": "object",
+                  "properties": {
+                    "angle": {"type": "string", "enum": ["ok","tilted"]},
+                    "lighting": {"type": "string", "enum": ["ok","dark","overexposed"]},
+                    "scale": {"type": "string", "enum": ["ok","too_far","too_close"]}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
