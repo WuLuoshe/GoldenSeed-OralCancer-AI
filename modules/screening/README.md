@@ -105,4 +105,4 @@ modules/screening/
 - [ ] 真实/公开数据申请与去标识，重估指标与校准
 - [ ] 影像骨干替换为 BiomedCLIP（需装 torch cu128 + open_clip_torch）
 - [ ] 模型权重是否入库、`artifacts/` 是否加入 `.gitignore`（需组内确认）
-- [ ] 按协作规范提交 feature 分支并发起 PR（当前为本地交付，未提交）
+- [x] 已提交 `feature/yangrenjie-screening` 分支并发起 PR #12（目标 `develop`，待审查）
