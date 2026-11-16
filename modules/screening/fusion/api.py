@@ -17,7 +17,7 @@ import numpy as np
 import yaml
 from fastapi import Body, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +33,7 @@ from .preprocess import ImageError, load_image, to_array  # noqa: E402
 
 CONFIG_PATH = os.path.join(HERE, "config.yaml")
 DEFAULT_DB = os.path.join(SCREENING_ROOT, "data", "triage.db")
+REVIEW_PAGE = os.path.join(HERE, "static", "review.html")
 
 
 def _ok(data, message="ok"):
@@ -99,6 +100,15 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
         return _ok({"status": "ok" if model else "degraded",
                     "model_loaded": model is not None,
                     "version": str(cfg.get("version", "0.1.0"))})
+
+    @app.get("/review", response_class=HTMLResponse)
+    def review_page():
+        """医生复核台（原型）：展示输入、结果与限制，并记录复核结论。"""
+        if not os.path.exists(REVIEW_PAGE):
+            return HTMLResponse("<h1>复核页文件缺失：fusion/static/review.html</h1>",
+                                status_code=404)
+        with open(REVIEW_PAGE, encoding="utf-8") as f:
+            return HTMLResponse(f.read())
 
     @app.get("/api/v1/fusion/model-info")
     def model_info():

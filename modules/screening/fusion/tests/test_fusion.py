@@ -191,6 +191,17 @@ def test_model_info(trained, tmp_path):
     assert data["data"]["type"] == "synthetic_simulated"
 
 
+def test_review_page_served(trained, tmp_path):
+    client = TestClient(create_fusion_app(model_path=trained["model"],
+                                          db_path=str(tmp_path / "empty.db")))
+    resp = client.get("/review")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "复核台" in resp.text
+    assert "不构成诊断结论" in resp.text
+    assert "采纳提示" in resp.text
+
+
 def test_infer_multiple_images(trained, tmp_path):
     db = str(tmp_path / "triage.db")
     record_id, _ = _seed_screening(db)

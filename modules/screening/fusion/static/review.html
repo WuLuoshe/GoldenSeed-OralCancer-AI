@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>癌前多模态辅助分诊 · 复核台</title>
+<style>
+  :root{
+    --bg:#f5f7f8; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --teal:#0f766e; --teal-soft:#e6f4f1; --amber:#b45309; --amber-soft:#fef3c7;
+    --red:#b91c1c; --red-soft:#fee2e2; --green:#15803d; --green-soft:#dcfce7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.6 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;
+         padding:14px 22px;background:#fff;border-bottom:1px solid var(--line)}
+  .brand{display:flex;gap:12px;align-items:center}
+  .logo{width:38px;height:38px;border-radius:9px;background:var(--teal);color:#fff;
+        display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:.5px}
+  h1{font-size:17px;margin:0}
+  .sub{margin:2px 0 0;color:var(--muted);font-size:12px}
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#9ca3af}
+  .dot.on{background:#16a34a}
+  .banner{padding:9px 22px;background:var(--amber-soft);color:#92400e;font-size:13px;border-bottom:1px solid #fde68a}
+  main{display:grid;grid-template-columns:minmax(420px,1fr) minmax(460px,1.1fr);gap:16px;padding:16px 22px 84px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .panel h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .panel h3{font-size:13px;margin:18px 0 8px;color:#374151}
+  .panel h4{font-size:12px;margin:0 0 6px;color:var(--muted);font-weight:600}
+  .chip{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--teal-soft);
+        color:var(--teal);font-size:12px;font-weight:600}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;min-height:104px;align-items:center;
+          border:1px dashed var(--line);border-radius:10px;padding:10px;flex:1}
+  .thumb{position:relative}
+  .thumb img{width:92px;height:92px;object-fit:cover;border-radius:8px;display:block}
+  .thumb button{position:absolute;top:-6px;right:-6px;border:0;width:20px;height:20px;border-radius:50%;
+                background:#111827;color:#fff;cursor:pointer;font-size:12px;line-height:1}
+  .placeholder{color:var(--muted);font-size:12px;padding-left:4px}
+  .imgrow{display:flex;gap:14px;align-items:flex-start}
+  .imgactions{display:flex;flex-direction:column;gap:8px;width:132px}
+  .btn,.ghost,.primary{border:1px solid var(--line);background:#fff;color:var(--ink);
+       padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;text-align:center}
+  .btn:hover,.ghost:hover{border-color:#cbd5e1}
+  label.btn{display:inline-block}
+  .ghost{background:#fff;color:#374151}
+  .primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+  .primary:hover{background:#0d665f}
+  .hint{color:var(--muted);font-size:11px;margin:0;line-height:1.4}
+  .meta{display:flex;gap:18px;margin-top:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .meta b{color:var(--ink);font-weight:600}
+  .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px;margin:0}
+  .fields div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #f1f5f9}
+  .fields dt{color:var(--muted);font-size:12px}
+  .fields dd{margin:0;font-size:12px;font-weight:600;text-align:right}
+  .fields .miss dd{color:#9ca3af;font-weight:400}
+  .warnbox{margin-top:12px;padding:10px;border-radius:8px;background:var(--amber-soft);
+           color:#92400e;font-size:12px}
+  .hero{display:grid;grid-template-columns:1.1fr 1.2fr .9fr;gap:14px;padding:12px;
+        background:#f8fafc;border:1px solid var(--line);border-radius:10px}
+  .label{font-size:11px;color:var(--muted)}
+  .topclass{font-size:22px;font-weight:700;color:var(--teal);margin-top:2px}
+  .risk{font-size:20px;font-weight:700;margin-top:2px}
+  .bar{height:6px;border-radius:99px;background:#e5e7eb;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--teal);width:0}
+  .prio{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:8px;font-weight:700;font-size:13px}
+  .prio.high{background:var(--red-soft);color:var(--red)}
+  .prio.medium{background:var(--amber-soft);color:var(--amber)}
+  .prio.low{background:var(--green-soft);color:var(--green)}
+  .probs{display:flex;flex-direction:column;gap:7px}
+  .prow{display:grid;grid-template-columns:112px 1fr 52px;gap:10px;align-items:center;font-size:12px}
+  .prow .track{height:9px;border-radius:99px;background:#f1f5f9;overflow:hidden}
+  .prow .fill{height:100%;width:0}
+  .prow .val{text-align:right;font-variant-numeric:tabular-nums;color:#374151}
+  .prow.top .name{font-weight:700}
+  .flags{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+  .flags li{padding:9px 11px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;font-size:12px}
+  .flags .lv{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:700}
+  .flags .lv.high{background:var(--red-soft);color:var(--red)}
+  .flags .lv.medium{background:var(--amber-soft);color:var(--amber)}
+  .flags .lv.low{background:var(--green-soft);color:var(--green)}
+  .flags .ev{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+  .flags.empty{color:var(--muted);font-size:12px}
+  .contrib{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}
+  .contrib b{float:right;font-variant-numeric:tabular-nums}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cols ol{margin:0;padding-left:16px;font-size:11px;color:#374151}
+  .cols ol li{margin:2px 0;font-variant-numeric:tabular-nums}
+  .limits{margin:0;padding-left:16px;font-size:12px;color:#4b5563}
+  .limits li{margin:3px 0}
+  footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+         display:flex;gap:12px;align-items:center;padding:12px 22px;flex-wrap:wrap}
+  .decision{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+  .dec{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px}
+  .dec.active[data-d="accept"]{background:var(--green-soft);border-color:#86efac;color:var(--green);font-weight:700}
+  .dec.active[data-d="reject"]{background:var(--red-soft);border-color:#fca5a5;color:var(--red);font-weight:700}
+  .dec.active[data-d="supplement"]{background:var(--amber-soft);border-color:#fcd34d;color:var(--amber);font-weight:700}
+  #note{flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+  .savedtip{font-size:12px;color:var(--teal);min-width:120px}
+  @media (max-width:1100px){main{grid-template-columns:1fr}}
+  @media print{footer,.status{display:none}main{padding-bottom:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">OC</div>
+    <div>
+      <h1>癌前多模态辅助分诊 · 复核台</h1>
+      <p class="sub">口腔智护 V1.0 · 原型｜影像 + 症状/病史 → 五类辅助提示与复核优先级</p>
+    </div>
+  </div>
+  <div class="status">
+    <span id="apiDot" class="dot"></span><span id="apiText">离线样例</span>
+    <button id="btnCheck" class="ghost">检查接口</button>
+  </div>
+</header>
+<div class="banner">模拟样例，非临床数据 · 本页为辅助提示，不构成诊断结论，须由医生复核</div>
+
+<main>
+  <section class="panel">
+    <h2>输入：影像与症状/病史 <span id="modeChip" class="chip">—</span></h2>
+    <div class="imgrow">
+      <div id="thumbs" class="thumbs"><span class="placeholder">未上传影像，将按仅症状推理</span></div>
+      <div class="imgactions">
+        <label class="btn">选择影像<input id="file" type="file" accept="image/*" multiple hidden></label>
+        <button id="btnClearImg" class="ghost">清空影像</button>
+        <button id="btnInfer" class="primary">调用接口推理</button>
+        <p class="hint">最多 10 张，支持 JPG/PNG；不上传影像则只走症状分支。</p>
+      </div>
+    </div>
+    <div class="meta">
+      <span>患者编号 <b id="pid">—</b></span>
+      <span>推理模式 <b id="mode">—</b></span>
+      <span>影像数 <b id="imgcount">—</b></span>
+      <span>数据来源 <b id="source">—</b></span>
+    </div>
+    <h3>症状与病史</h3>
+    <dl id="fields" class="fields"></dl>
+    <div id="warnbox" class="warnbox" hidden></div>
+  </section>
+
+  <section class="panel">
+    <h2>结果：辅助提示</h2>
+    <div class="hero">
+      <div>
+        <span class="label">最可能类别</span>
+        <div id="topclass" class="topclass">—</div>
+      </div>
+      <div>
+        <span class="label">高风险概率（OLK+OSF+OCA）</span>
+        <div id="risk" class="risk">—</div>
+        <div class="bar"><i id="riskbar"></i></div>
+      </div>
+      <div>
+        <span class="label">复核优先级</span>
+        <div id="priority" class="prio low">—</div>
+      </div>
+    </div>
+
+    <h3>五类概率</h3>
+    <div id="probs" class="probs"></div>
+
+    <h3>红旗线索 <span id="flagcount" class="chip">0 条</span></h3>
+    <ul id="flags" class="flags"></ul>
+
+    <h3>模型依据（Top 特征贡献）</h3>
+    <div class="contrib">
+      <div><span>影像分支</span><b id="cimg">—</b><div class="bar"><i id="cimgbar"></i></div></div>
+      <div><span>症状分支</span><b id="csym">—</b><div class="bar"><i id="csymbar"></i></div></div>
+    </div>
+    <div class="cols">
+      <div><h4>影像特征</h4><ol id="cimglist"></ol></div>
+      <div><h4>症状特征</h4><ol id="csymlist"></ol></div>
+    </div>
+
+    <h3>使用限制</h3>
+    <ul id="limits" class="limits"></ul>
+  </section>
+</main>
+
+<footer>
+  <div class="decision">
+    <span>医生复核</span>
+    <button class="dec" data-d="accept">采纳提示</button>
+    <button class="dec" data-d="reject">不采纳</button>
+    <button class="dec" data-d="supplement">需补充信息</button>
+  </div>
+  <input id="note" placeholder="复核备注：建议活检 / 补充影像 / 转诊等">
+  <button id="btnSave" class="primary">保存复核</button>
+  <button id="btnExport" class="ghost">导出记录</button>
+  <span id="savedtip" class="savedtip"></span>
+</footer>
+
+<script>
+const API_BASE = "http://127.0.0.1:8002";
+const CLASSES = ["Normal","OLK","OLP","OSF","OCA"];
+const CLASS_CN = {Normal:"正常",OLK:"口腔白斑",OLP:"扁平苔藓",OSF:"黏膜下纤维化",OCA:"口腔癌可疑"};
+const CLASS_COLOR = {Normal:"#16a34a",OLK:"#f59e0b",OLP:"#2563eb",OSF:"#ea580c",OCA:"#dc2626"};
+const MODE_CN = {multimodal:"多模态",multimodal_multi:"多模态（多图）",symptom_only:"仅症状"};
+
+const ENUM = {
+  sex:{male:"男",female:"女",unknown:"未知"},
+  smoking:{never:"从不",former:"已戒",current:"现吸烟",unknown:"未知"},
+  alcohol:{never:"从不",former:"已戒",current:"现饮酒",unknown:"未知"},
+  betel_quid:{never:"从不",former:"已戒",current:"现嚼槟榔",unknown:"未知"},
+  prior_lesion_history:{none:"无",benign:"良性病变史",precancer:"癌前病变史",unknown:"未知"},
+  lesion_site:{tongue:"舌",buccal:"颊",gingiva:"牙龈",palate:"腭",floor_mouth:"口底",lip:"唇",other:"其他"},
+  white_patch:{yes:"有",no:"无",unknown:"未知"},
+  red_patch:{yes:"有",no:"无",unknown:"未知"},
+  nonhealing_ulcer:{yes:"有",no:"无",unknown:"未知"},
+  mass:{yes:"有",no:"无",unknown:"未知"},
+  bleeding:{yes:"有",no:"无",unknown:"未知"},
+  mucosal_striae:{yes:"有",no:"无",unknown:"未知"},
+  burning_sensation:{yes:"有",no:"无",unknown:"未知"},
+  mouth_opening_limitation:{none:"无",mild:"轻度",moderate:"中度",severe:"重度",unknown:"未知"},
+  lymph_node:{none:"无肿大",unilateral:"单侧肿大",bilateral:"双侧肿大",unknown:"未知"}
+};
+const NUM_UNIT = {age:"岁",lesion_duration_days:"天",ulcer_days:"天",smoking_pack_years:"包年",
+                  betel_years:"年",mouth_opening_mm:"mm",pain_nrs:"分"};
+
+const GROUPS = [
+  ["危险因素与病史",["smoking","smoking_pack_years","alcohol","betel_quid","betel_years","prior_lesion_history"]],
+  ["当前症状",["chief_complaint","lesion_site","lesion_duration_days","white_patch","red_patch",
+               "nonhealing_ulcer","ulcer_days","mass","bleeding","mucosal_striae","burning_sensation",
+               "mouth_opening_limitation","mouth_opening_mm","pain_nrs","lymph_node"]],
+  ["患者档案",["age","sex"]]
+];
+const FIELD_CN = {
+  smoking:"吸烟",smoking_pack_years:"吸烟包年",alcohol:"饮酒",betel_quid:"嚼槟榔",betel_years:"嚼槟榔年限",
+  prior_lesion_history:"既往病变史",chief_complaint:"主诉",lesion_site:"病变部位",lesion_duration_days:"病程",
+  white_patch:"白斑",red_patch:"红斑",nonhealing_ulcer:"溃疡不愈",ulcer_days:"溃疡天数",mass:"肿块",
+  bleeding:"出血",mucosal_striae:"黏膜网状条纹",burning_sensation:"灼痛",mouth_opening_limitation:"张口受限",
+  mouth_opening_mm:"张口度",pain_nrs:"疼痛评分",lymph_node:"淋巴结",age:"年龄",sex:"性别"
+};
+
+const SAMPLE = {"code":0,"message":"融合推理完成（辅助提示，需医生复核）","data":{
+ "patient_code":"SIM-OCA-026886","mode":"multimodal",
+ "inputs":{"image_count":1,"missing_warn_fields":[],"record":{
+   "patient_code":"SIM-OCA-026886","sex":"female","age":67,
+   "chief_complaint":"口腔溃疡久不愈，伴疼痛/肿块","lesion_site":"tongue","lesion_duration_days":188,
+   "smoking":"current","smoking_pack_years":56,"alcohol":"never","betel_quid":"current","betel_years":11,
+   "prior_lesion_history":"none","white_patch":"yes","red_patch":"no","nonhealing_ulcer":"yes","mass":"yes",
+   "bleeding":"no","mucosal_striae":"no","burning_sensation":"no","mouth_opening_limitation":"mild",
+   "mouth_opening_mm":42,"lymph_node":"unilateral","pain_nrs":2,"ulcer_days":88}},
+ "result":{"class_probs":{"Normal":0.0,"OLK":0.0,"OLP":0.0,"OSF":0.0,"OCA":1.0},"top_class":"OCA",
+   "risk_prob":1.0,"priority":"high","review_required":true,
+   "rule_flags":[
+     {"level":"high","flag":"溃疡超过两周不愈并伴肿块/出血/淋巴结肿大，属需优先复核的组合征象",
+      "evidence_fields":["nonhealing_ulcer","mass","bleeding","lymph_node"]},
+     {"level":"high","flag":"槟榔暴露史伴张口受限，属 OSF 重点排查线索","evidence_fields":["betel_quid","mouth_opening_limitation"]},
+     {"level":"medium","flag":"白斑伴吸烟史，建议纳入重点随访","evidence_fields":["white_patch","smoking"]}],
+   "contributions":{"top_class":"OCA","top_class_score":1.0,"image_contribution":4.5428,"symptom_contribution":6.6825,
+     "top_image_features":[{"feature":"sat_hist_2","contribution":2.0845},{"feature":"val_hist_3","contribution":0.5619},
+       {"feature":"val_hist_2","contribution":0.5619},{"feature":"std_r","contribution":0.3712},
+       {"feature":"sat_hist_3","contribution":0.2041}],
+     "top_symptom_features":[{"feature":"betel_years","contribution":1.933},{"feature":"betel_years_present","contribution":1.4484},
+       {"feature":"smoking_pack_years_present","contribution":0.7719},{"feature":"age","contribution":0.6852},
+       {"feature":"lymph_node","contribution":0.5014}]}},
+ "model":{"version":"0.1.0","trained_on":"synthetic_simulated","not_for_clinical":true},
+ "limitations":["模型在程序生成的合成样例上训练，仅验证流程可运行，不代表真实临床性能。",
+   "影像编码器为统计特征基线（颜色/白斑比例/红斑比例/纹理/熵），尚未接入 BiomedCLIP/DINOv3 等骨干网络。",
+   "所有结果均为辅助提示，必须由医生复核，不构成诊断结论。"],
+ "disclaimer":"本结果为辅助提示，不构成诊断结论，必须由医生复核。"}};
+
+const $ = id => document.getElementById(id);
+const state = {payload:SAMPLE.data, source:"offline", images:[], decision:null};
+
+function fmt(key,val){
+  if(val===null||val===undefined||val==="") return "—";
+  if(ENUM[key] && ENUM[key][val]) return ENUM[key][val];
+  if(typeof val==="number") return val + (NUM_UNIT[key] ? " " + NUM_UNIT[key] : "");
+  return String(val);
+}
+
+function render(data, sourceLabel){
+  state.payload = data; state.source = sourceLabel || "offline";
+  const rec = data.inputs.record || {};
+  $("pid").textContent = data.patient_code || rec.patient_code || "—";
+  $("mode").textContent = MODE_CN[data.mode] || data.mode || "—";
+  $("modeChip").textContent = MODE_CN[data.mode] || "—";
+  $("imgcount").textContent = data.inputs.image_count;
+  $("source").textContent = sourceLabel === "live" ? "实时接口" : "离线样例";
+
+  const dl = $("fields"); dl.innerHTML = "";
+  GROUPS.forEach(([title,keys])=>{
+    const head = document.createElement("div");
+    head.style.gridColumn = "1 / -1"; head.style.marginTop = "6px";
+    head.innerHTML = '<span class="label" style="font-weight:600;color:#374151">'+title+'</span>';
+    dl.appendChild(head);
+    keys.forEach(k=>{
+      if(!(k in rec)) return;
+      const row = document.createElement("div");
+      const empty = rec[k]===null||rec[k]===""||rec[k]===undefined;
+      if(empty) row.classList.add("miss");
+      row.innerHTML = "<dt>"+(FIELD_CN[k]||k)+"</dt><dd>"+(fmt(k,rec[k]))+"</dd>";
+      dl.appendChild(row);
+    });
+  });
+
+  const warn = data.inputs.missing_warn_fields || [];
+  const wb = $("warnbox");
+  if(warn.length){ wb.hidden=false;
+    wb.textContent = "提醒级缺失 "+warn.length+" 项："+warn.map(k=>FIELD_CN[k]||k).join("、")+"（仍可评估，但可靠性下降）";
+  } else { wb.hidden=true; }
+
+  const r = data.result;
+  $("topclass").textContent = (CLASS_CN[r.top_class]||r.top_class);
+  $("risk").textContent = (r.risk_prob*100).toFixed(1)+"%";
+  $("riskbar").style.width = Math.min(100, r.risk_prob*100)+"%";
+  $("riskbar").style.background = r.priority==="high" ? "#dc2626" : (r.priority==="medium" ? "#d97706" : "#16a34a");
+  const pr = $("priority");
+  pr.className = "prio "+(r.priority||"low");
+  pr.textContent = ({high:"高 · 优先复核",medium:"中 · 尽快复核",low:"低 · 常规随访"})[r.priority] || r.priority;
+
+  const probs = $("probs"); probs.innerHTML="";
+  CLASSES.forEach(c=>{
+    const p = r.class_probs[c] ?? 0;
+    const row = document.createElement("div");
+    row.className = "prow"+(c===r.top_class?" top":"");
+    row.innerHTML = '<span class="name">'+c+' <span style="color:#9ca3af">'+CLASS_CN[c]+'</span></span>'+
+      '<div class="track"><div class="fill" style="width:'+(p*100).toFixed(1)+'%;background:'+CLASS_COLOR[c]+'"></div></div>'+
+      '<span class="val">'+(p*100).toFixed(1)+'%</span>';
+    probs.appendChild(row);
+  });
+
+  const flags = r.rule_flags || [];
+  $("flagcount").textContent = flags.length + " 条";
+  const ul = $("flags"); ul.innerHTML="";
+  if(!flags.length){ ul.className="flags empty"; ul.textContent="本次未命中红旗规则。"; }
+  else { ul.className="flags";
+    flags.forEach(f=>{
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="lv '+(f.level||"medium")+'">'+({high:"高",medium:"中",low:"低"})[f.level]+'</span>'+
+        f.flag + '<span class="ev">依据字段：'+ (f.evidence_fields||[]).map(k=>FIELD_CN[k]||k).join("、") +'</span>';
+      ul.appendChild(li);
+    });
+  }
+
+  const ct = r.contributions || {};
+  const ci = ct.image_contribution ?? 0, cs = ct.symptom_contribution ?? 0;
+  const maxc = Math.max(ci, cs, 0.001);
+  $("cimg").textContent = ci.toFixed(4); $("csym").textContent = cs.toFixed(4);
+  $("cimgbar").style.width = (ci/maxc*100).toFixed(1)+"%";
+  $("csymbar").style.width = (cs/maxc*100).toFixed(1)+"%";
+  fillList("cimglist", ct.top_image_features||[], FEAT_CN_IMAGE);
+  fillList("csymlist", ct.top_symptom_features||[], FEAT_CN_SYMPTOM);
+
+  const lim = $("limits"); lim.innerHTML="";
+  const items = (data.limitations || []).slice();
+  if (data.disclaimer && !items.some(t => t.indexOf("不构成诊断结论") >= 0)) items.push(data.disclaimer);
+  items.filter(Boolean).forEach(t=>{
+    const li=document.createElement("li"); li.textContent=t; lim.appendChild(li);
+  });
+
+  updateSaveHint();
+}
+
+const FEAT_CN_IMAGE = {sat_hist_2:"饱和度第 3 段",sat_hist_3:"饱和度第 4 段",val_hist_2:"明度第 3 段",
+  val_hist_3:"明度第 4 段",std_r:"红色通道标准差",std_g:"绿色通道标准差",std_b:"蓝色通道标准差",
+  white_ratio:"高亮低饱和占比",red_ratio:"红色区域占比",edge_mean:"边缘强度均值",edge_std:"边缘强度标准差",
+  entropy:"纹理熵",mean_r:"红色均值",mean_g:"绿色均值",mean_b:"蓝色均值"};
+const FEAT_CN_SYMPTOM = {betel_years:"嚼槟榔年限",betel_years_present:"槟榔年限已填",smoking_pack_years:"吸烟包年",
+  smoking_pack_years_present:"包年已填",age:"年龄",lymph_node:"淋巴结",white_patch:"白斑",mass:"肿块",
+  nonhealing_ulcer:"溃疡不愈",ulcer_days:"溃疡天数",lesion_duration_days:"病程",mouth_opening_mm:"张口度",
+  mouth_opening_limitation:"张口受限",pain_nrs:"疼痛评分",red_patch:"红斑",mucosal_striae:"黏膜条纹"};
+
+function fillList(id, items, dict){
+  const ol = $(id); ol.innerHTML="";
+  if(!items.length){ ol.innerHTML="<li>无</li>"; return; }
+  items.forEach(it=>{
+    const li=document.createElement("li");
+    li.textContent = (dict[it.feature]||it.feature)+" "+(it.contribution>0?"+":"")+it.contribution.toFixed(3);
+    ol.appendChild(li);
+  });
+}
+
+function renderThumbs(){
+  const box=$("thumbs"); box.innerHTML="";
+  if(!state.images.length){
+    const n = state.payload.inputs.image_count || 0;
+    box.innerHTML = n
+      ? '<span class="placeholder">离线样例含 '+n+' 张合成影像（页面不展示原图）；选择影像后点“调用接口推理”可重跑</span>'
+      : '<span class="placeholder">未上传影像，将按仅症状推理</span>';
+  }
+  state.images.forEach((src,i)=>{
+    const d=document.createElement("div"); d.className="thumb";
+    const img=document.createElement("img"); img.src=src; d.appendChild(img);
+    const b=document.createElement("button"); b.textContent="×"; b.title="移除";
+    b.onclick=()=>{ state.images.splice(i,1); renderThumbs(); };
+    d.appendChild(b); box.appendChild(d);
+  });
+  $("imgcount").textContent = state.images.length ? state.images.length : state.payload.inputs.image_count;
+}
+
+function setApiStatus(on, text){
+  $("apiDot").className = "dot" + (on?" on":"");
+  $("apiText").textContent = text;
+}
+
+$("file").addEventListener("change", e=>{
+  const files=[...e.target.files].slice(0,10-state.images.length);
+  files.forEach(f=>{
+    const fr=new FileReader();
+    fr.onload=()=>{ state.images.push(fr.result); renderThumbs(); };
+    fr.readAsDataURL(f);
+  });
+  e.target.value="";
+});
+
+$("btnClearImg").onclick = ()=>{ state.images=[]; renderThumbs(); };
+
+$("btnCheck").onclick = async ()=>{
+  try{
+    const r = await fetch(API_BASE+"/api/v1/fusion/health", {cache:"no-store"});
+    const j = await r.json();
+    setApiStatus(j.data.model_loaded, j.data.model_loaded ? "接口已连接（模型已加载）" : "接口在线，模型未加载");
+  }catch(err){ setApiStatus(false, "接口未连接（离线样例）"); }
+};
+
+$("btnInfer").onclick = async ()=>{
+  const btn=$("btnInfer"); btn.disabled=true; btn.textContent="推理中…";
+  try{
+    const body = {record: state.payload.inputs.record, images: state.images};
+    const r = await fetch(API_BASE+"/api/v1/fusion/infer", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const j = await r.json();
+    if(j.code!==0){ throw new Error(j.message || ("接口返回 "+j.code)); }
+    render(j.data, "live");
+    setApiStatus(true, "接口已连接（模型已加载）");
+  }catch(err){
+    alert("调用接口失败："+err.message+"\n请确认已在 8002 端口启动 fusion.api。");
+  }finally{
+    btn.disabled=false; btn.textContent="调用接口推理"; renderThumbs();
+  }
+};
+
+document.querySelectorAll(".dec").forEach(b=>{
+  b.onclick=()=>{
+    state.decision=b.dataset.d;
+    document.querySelectorAll(".dec").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+  };
+});
+
+function records(){ try{ return JSON.parse(localStorage.getItem("screening_review_records")||"[]"); }catch(e){ return []; } }
+
+function updateSaveHint(){
+  const n = records().length;
+  $("savedtip").textContent = n ? ("本机已存 "+n+" 条复核记录") : "";
+}
+
+$("btnSave").onclick = ()=>{
+  if(!state.decision){ alert("请先选择复核结论：采纳 / 不采纳 / 需补充信息"); return; }
+  const rec = {
+    reviewed_at: new Date().toISOString(),
+    patient_code: state.payload.patient_code,
+    decision: state.decision,
+    note: $("note").value.trim(),
+    source: state.source,
+    mode: state.payload.mode,
+    top_class: state.payload.result.top_class,
+    risk_prob: state.payload.result.risk_prob,
+    priority: state.payload.result.priority,
+    model_version: state.payload.model.version
+  };
+  const list = records(); list.push(rec);
+  localStorage.setItem("screening_review_records", JSON.stringify(list));
+  $("savedtip").textContent = "已保存：" + ({accept:"采纳",reject:"不采纳",supplement:"需补充"})[state.decision] + "（本机共 "+list.length+" 条）";
+};
+
+$("btnExport").onclick = ()=>{
+  const payload = {
+    exported_at: new Date().toISOString(),
+    note: "模拟样例，非临床数据；本记录为原型复核操作，不构成诊断结论。",
+    current: {
+      patient_code: state.payload.patient_code,
+      source: state.source,
+      decision: state.decision,
+      note: $("note").value.trim(),
+      result: state.payload.result,
+      limitations: state.payload.limitations,
+      disclaimer: state.payload.disclaimer
+    },
+    history: records()
+  };
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "复核记录_"+state.payload.patient_code+"_"+Date.now()+".json";
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+render(SAMPLE.data, "offline");
+renderThumbs();
+</script>
+</body>
+</html>

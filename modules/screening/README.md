@@ -15,6 +15,7 @@
 | `docs/05-实验报告.md` | 方法、指标、消融、误差分析、校准、局限性 | 第 2 项 |
 | `docs/06-推理接口.md` | 融合推理接口约定、真实请求/响应、错误码、待对接项 | 第 2 项 |
 | `docs/07-未完成项说明.md` | 提交日仍未完成的环节、影响与计划（任务书要求附件） | 两项 |
+| `docs/08-复核页面.md` | 医生复核台的使用方式、交互与限制 | 第 2 项 |
 | `提交与PR说明.md` | 分支规划、commit/PR 文案、入仓检查清单、操作步骤 | 两项 |
 | `测试记录.md` | 第 1 项 11 个用例的实际运行结果 | 第 1 项 |
 | `fusion/测试记录.md` | 融合 13 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
@@ -40,6 +41,8 @@ cd modules\screening
 
 # 第 2 项：融合推理服务（端口 8002，交互文档 /docs）
 ..\..\.venv-04\Scripts\python.exe -m uvicorn fusion.api:app --port 8002
+# 复核台：服务启动后浏览器打开 http://127.0.0.1:8002/review
+# 也可直接双击 fusion\static\review.html（默认载入离线样例）
 
 # 全部测试
 ..\..\.venv-04\Scripts\python.exe -m pytest tests fusion/tests -q
