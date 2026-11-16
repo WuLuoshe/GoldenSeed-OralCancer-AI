@@ -1,0 +1,24 @@
+# 融合模块配置（草案 v0.1）
+version: 0.1.0
+
+model:
+  # 相对 fusion/ 目录
+  path: artifacts/model.pkl
+
+data:
+  synthetic:
+    seed: 42
+    # 每类样本数（5 类）
+    per_class:
+      train: 400
+      val: 100
+      test: 100
+
+inference:
+  max_images: 10
+  # 高风险概率分级：仅用于复核优先级排序，不改变“全部结果需复核”
+  priority_thresholds:
+    high: 0.65
+    medium: 0.35
+  review_required: true
+  disclaimer: "本结果为辅助提示，不构成诊断结论，必须由医生复核。"
