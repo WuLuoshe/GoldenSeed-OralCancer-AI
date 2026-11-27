@@ -1,0 +1,633 @@
+import asyncio
+import secrets
+import sqlite3
+from datetime import timedelta
+from uuid import uuid4
+
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+import pytest
+
+@pytest.fixture(scope="module")
+def system(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("oral")
+    with pytest.MonkeyPatch.context() as env:
+        passwords = {name: secrets.token_hex(24) for name in ("screener", "screener2", "admin", "clinician")}
+        for name, password in passwords.items():
+            env.setenv(f"{name.upper()}_PASSWORD", password)
+        env.setenv("DATABASE_URL","sqlite+aiosqlite:///"+(tmp/"app.db").as_posix())
+        env.setenv("MIGRATION_DATABASE_URL","sqlite+aiosqlite:///"+(tmp/"app.db").as_posix())
+        env.setenv("OBJECT_MAP_KEY","aa"*32)
+        env.setenv("RUNTIME_DIR",str(tmp))
+        env.setenv("UPLOADS_PER_MIN","100")
+        cfg = Config("alembic.ini")
+        command.upgrade(cfg,"head")
+        command.downgrade(cfg,"base")
+        command.upgrade(cfg,"0002")
+        legacy_id = str(uuid4())
+        with sqlite3.connect(tmp / "app.db") as conn:
+            conn.execute(
+                "INSERT INTO audit_log (id, actor_id, action, target_type, target_id, timestamp, ip, detail) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (legacy_id, "worker", "legacy_event", "case", legacy_id, "2025-01-01 00:00:00",
+                 "192.0.2.10", "{}"),
+            )
+            conn.execute("INSERT INTO upload_quota VALUES (?, 1, 1)", (legacy_id,))
+        command.upgrade(cfg, "0005")
+        legacy_actor, legacy_patient, legacy_encounter, legacy_task = (str(uuid4()) for _ in range(4))
+        legacy_key = "synthetic-legacy-retry-" + uuid4().hex
+        created = "2025-01-01 00:00:00"
+        with sqlite3.connect(tmp / "app.db") as conn:
+            conn.execute("INSERT INTO patient VALUES (?, ?, 40, 'unknown', '{}', 1, ?)",
+                         (legacy_patient, legacy_actor, created))
+            conn.execute("INSERT INTO encounter (id, patient_id, screener_id, captured_at, status) "
+                         "VALUES (?, ?, ?, ?, 'registered')", (legacy_encounter, legacy_patient, legacy_actor, created))
+            conn.execute(
+                "INSERT INTO ai_task (id, encounter_id, requested_by, idempotency_key, task_type, input_ref, "
+                "request_hash, status, retry_count, attempt, available_at, created_at) "
+                "VALUES (?, ?, ?, ?, 'triage_support', '{}', ?, 'cancelled', 0, 0, ?, ?)",
+                (legacy_task, legacy_encounter, legacy_actor, legacy_key, "0" * 64, created, created),
+            )
+        command.upgrade(cfg,"head")
+        from app.idempotency import fingerprint
+        with sqlite3.connect(tmp / "app.db") as conn:
+            assert "ip" not in {column[1] for column in conn.execute("PRAGMA table_info(audit_log)")}
+            assert conn.execute("SELECT action FROM audit_log WHERE id = ?", (legacy_id,)).fetchone() == (
+                "legacy_event",
+            )
+            assert conn.execute("SELECT count(*) FROM upload_quota").fetchone() == (0,)
+            assert conn.execute("SELECT idempotency_key FROM ai_task WHERE id = ?", (legacy_task,)).fetchone() == (
+                fingerprint(legacy_actor, legacy_key),
+            )
+        from app.main import app
+        with TestClient(app) as client:
+            assert client.get("/health").json() == {"status": "ok"}
+            actors = {}
+            for name in ("screener","screener2","admin","clinician"):
+                res = client.post("/v1/auth/token", json={"username":name,"password":passwords[name]})
+                assert res.status_code == 200, res.text
+                actors[name] = {"Authorization":"Bearer "+res.json()["access_token"]}
+            yield client,actors
+
+def headers(actors,who="screener",**kw):
+    return actors[who] | kw
+
+def post(client,actors,route,data,who="screener",status=201,**kw):
+    r = client.post("/v1/"+route,json=data,headers=headers(actors,who,**kw))
+    assert r.status_code==status,r.text
+    return r.json()
+
+def visit(client,actors):
+    p = post(client,actors,"patients",{"age":45,"sex":"unknown"})
+    e = post(client,actors,"encounters",{"patient_id":p["id"]})
+    return p["id"],e["id"]
+
+def upload(client,actors,eid,*,key=None,source="synthetic",consent=None,mode="normal",status=202,site=None):
+    from app.fixtures import png
+    url = f"/v1/encounters/{eid}/images?source={source}"
+    if consent:
+        url += f"&consent_id={consent}"
+    if site:
+        url += f"&anatomical_site={site}"
+    res = client.post(url,content=png(mode),headers=headers(actors,**{
+        "Content-Type":"image/png","Idempotency-Key":key or uuid4().hex}))
+    assert res.status_code==status,res.text
+    return res.json()
+
+def job(client,actors,tid):
+    return client.get("/v1/tasks/"+tid,headers=actors["screener"]).json()
+
+
+def test_login_limits_use_keyed_client_identifiers(system, monkeypatch):
+    from app import auth
+    from app.main import app
+
+    fixed_time = auth.now()
+    monkeypatch.setattr(auth, "now", lambda: fixed_time)
+    first, second = "192.0.2.20", "192.0.2.21"
+    minute = int(fixed_time.timestamp() // 60)
+    assert auth.login_rate_key(first, minute) != auth.account_id("ip:" + first)
+    assert auth.login_rate_key(first, minute) != auth.login_rate_key(second, minute)
+    assert auth.login_rate_key(first, minute) != auth.login_rate_key(first, minute + 1)
+    credentials = {"username": "screener", "password": "invalid"}
+    with TestClient(app, client=(first, 1234)) as client:
+        for _ in range(20):
+            assert client.post("/v1/auth/token", json=credentials).status_code == 401
+        assert client.post("/v1/auth/token", json=credentials).status_code == 429
+    with TestClient(app, client=(second, 1234)) as client:
+        assert client.post("/v1/auth/token", json=credentials).status_code == 401
+        monkeypatch.setattr(auth, "now", lambda: fixed_time + timedelta(minutes=2))
+        assert client.post("/v1/auth/token", json=credentials).status_code == 401
+    with sqlite3.connect(auth.engine.url.database) as db:
+        assert db.execute("SELECT COUNT(*) FROM upload_quota WHERE minute <= ?", (minute,)).fetchone() == (0,)
+
+def test_rbac_and_owner(system):
+    c,a = system
+    pid,eid = visit(c,a)
+    route = f"/v1/patients/{pid}/timeline"
+    assert c.get(route).status_code == 401
+    assert c.get(route,headers=a["screener2"]).status_code == 404
+    assert c.get(route,headers=a["clinician"]).status_code == 200
+    assert c.get("/v1/audit",headers=a["clinician"]).status_code == 403
+    assert c.post("/v1/patients",json={"age":40,"sex":"unknown"},headers=a["clinician"]).status_code == 403
+    assert c.post("/v1/patients",json={"age":40,"sex":"unknown","is_simulated":False},headers=a["screener"]).status_code == 422
+
+
+def test_private_metadata_and_uniform_not_found(system):
+    from app import auth
+    from app.idempotency import fingerprint
+    from app.tasks import execute
+
+    client, actors = system
+    patient, encounter = visit(client, actors)
+    retry_key = "synthetic-external-reference-" + uuid4().hex
+    result = upload(client, actors, encounter, key=retry_key)
+    assert upload(client, actors, encounter, key=retry_key) == result
+    with sqlite3.connect(auth.engine.url.database) as db:
+        stored = db.execute("SELECT idempotency_key FROM ai_task WHERE id = ?", (result["task_id"],)).fetchone()[0]
+    assert stored == fingerprint(auth.account_id("screener"), retry_key)
+    assert stored != fingerprint(auth.account_id("screener2"), retry_key)
+    for prefix, object_id, suffix in (
+        ("images", result["image_id"], ""),
+        ("images", result["image_id"], "/content"),
+        ("images", result["image_id"], "/annotations"),
+        ("tasks", result["task_id"], ""),
+    ):
+        foreign = client.get(f"/v1/{prefix}/{object_id}{suffix}", headers=actors["screener2"])
+        absent = client.get(f"/v1/{prefix}/{uuid4()}{suffix}", headers=actors["screener2"])
+        assert foreign.status_code == absent.status_code == 404
+        assert foreign.json() == absent.json()
+    assert client.get("/openapi.json").status_code == 401
+    assert client.get("/openapi.json", headers=actors["clinician"]).status_code == 403
+    schema = client.get("/openapi.json", headers=actors["admin"])
+    assert schema.status_code == 200
+    assert schema.headers["cache-control"] == "no-store"
+    assert "/v1/auth/token" in schema.json()["paths"]
+    export = client.get(f"/v1/patients/{patient}/export", headers=actors["admin"])
+    assert export.status_code == 200
+    assert export.headers["content-disposition"] == 'attachment; filename="oral-care-timeline.json"'
+    assert export.json()["patient"]["id"] == patient
+    asyncio.run(execute(result["task_id"]))
+
+
+def test_staff_credentials_and_private_errors(system, monkeypatch, caplog):
+    import jwt
+    from app import auth, main
+
+    client, actors = system
+    credentials = {"username": "admin", "password": auth.STAFF_PASSWORDS["screener"]}
+    assert client.post("/v1/auth/token", json=credentials).status_code == 401
+    claims = jwt.decode(actors["admin"]["Authorization"].split()[1], options={"verify_signature": False})
+    del claims["staff_version"]
+    legacy = jwt.encode(claims, auth.cfg.JWT_SECRET, algorithm="HS256")
+    assert client.get("/v1/audit", headers={"Authorization": f"Bearer {legacy}"}).status_code == 401
+    assert client.get("/v1/audit", headers=actors["admin"]).headers["cache-control"] == "no-store"
+
+    async def failing_login(*args):
+        raise RuntimeError("synthetic-private-marker")
+
+    monkeypatch.setattr(main, "login", failing_login)
+    response = client.post("/v1/auth/token", json=credentials)
+    assert response.status_code == 500
+    assert response.headers["cache-control"] == "no-store"
+    assert "synthetic-private-marker" not in response.text + caplog.text
+    assert client.post("/v1/auth/token", json=credentials | {"password": "sample\x00"}).status_code == 422
+
+
+def test_http_body_limit_before_model_validation(system, monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    from app import http_guard, main
+
+    monkeypatch.setattr(http_guard, "JSON_MAX_BYTES", 512)
+
+    async def check():
+        async with AsyncClient(transport=ASGITransport(app=main.app), base_url="http://test") as client:
+            delivered = 0
+
+            async def body():
+                nonlocal delivered
+                for _ in range(10):
+                    delivered += 1
+                    yield b" " * 256
+
+            response = await client.post("/v1/auth/token", content=body())
+            assert response.status_code == 413
+            assert response.json()["detail"]["code"] == "BODY_TOO_LARGE"
+            assert delivered == 3
+            response = await client.post("/v1/auth/token", content=b" " * 1024 + b"{}",
+                                         headers={"Content-Type": "application/json"})
+            assert response.status_code == 413
+            monkeypatch.setattr(http_guard, "BODY_TIMEOUT", 0.01)
+
+            async def slow_body():
+                await asyncio.sleep(0.2)
+                yield b"{}"
+
+            response = await client.post("/v1/auth/token", content=slow_body())
+            assert response.status_code == 408
+
+    asyncio.run(check())
+
+
+def test_queue_cap_preserves_idempotent_retries(system, monkeypatch):
+    from app import settings
+    from app import tasks
+
+    client, actors = system
+    _, eid = visit(client, actors)
+    key = uuid4().hex
+    first = upload(client, actors, eid, key=key)
+    monkeypatch.setattr(settings, "TASKS_PER_ACCOUNT", 1)
+    assert upload(client, actors, eid, key=key) == first
+    assert upload(client, actors, eid, status=429)["detail"]["code"] == "TASK_QUEUE_FULL"
+    asyncio.run(tasks.execute(first["task_id"]))
+    second = upload(client, actors, eid)["task_id"]
+    dispatch_time = tasks.now()
+    monkeypatch.setattr(tasks, "now", lambda: dispatch_time)
+    assert second in asyncio.run(tasks.due(reserve_delivery=True))
+    assert second not in asyncio.run(tasks.due(reserve_delivery=True))
+    monkeypatch.setattr(tasks, "now", lambda: dispatch_time + timedelta(seconds=tasks.DELIVERY_WINDOW_SECONDS))
+    assert second in asyncio.run(tasks.due(reserve_delivery=True))
+
+def test_tasks_duplicate_delivery_and_cancel(system):
+    from app.tasks import claim, complete, execute
+    c,a = system
+    _,eid = visit(c,a)
+    key = uuid4().hex
+    result = upload(c,a,eid,key=key)
+    assert upload(c,a,eid,key=key)==result
+    assert upload(c,a,eid,key=key,mode="dark",status=409)["detail"]["code"]=="IDEMPOTENCY_CONFLICT"
+    tid = result["task_id"]
+    assert job(c,a,tid)["status"]=="pending"
+    async def run():
+        await asyncio.gather(execute(tid),execute(tid))
+    asyncio.run(run())
+    assert job(c,a,tid)["status"]=="succeeded"
+    audit = c.get(f"/v1/audit?target_id={tid}",headers=a["admin"]).json()
+    assert sum(r["action"]=="task_started" for r in audit)==1
+    assert sum(r["action"]=="ai_inference" for r in audit)==1
+    other = upload(c,a,eid)["task_id"]
+    leased = asyncio.run(claim(other))
+    assert job(c,a,other)["status"]=="running"
+    assert post(c,a,f"tasks/{other}/cancel",None,status=200)["status"]=="cancelled"
+    asyncio.run(complete(leased,{},None,None,"stale-worker"))
+    assert job(c,a,other)["status"]=="cancelled"
+
+def test_timeout_retries_and_expired_lease(system, monkeypatch):
+    from app import tasks,settings
+    from app.db import engine, now
+    from app.schema_v1 import ai_task
+    from sqlalchemy import update
+    c,a=system
+    _,eid=visit(c,a)
+    tid=upload(c,a,eid)["task_id"]
+    monkeypatch.setattr(settings,"MAX_RETRIES",1)
+    monkeypatch.setattr(settings,"TASK_TIMEOUT",.05)
+    async def hang(_):
+        await asyncio.sleep(1)
+    monkeypatch.setattr(tasks,"calculate",hang)
+    async def make_due(**kw):
+        async with engine.begin() as conn:
+            await conn.execute(update(ai_task).where(ai_task.c.id==tid).values(**kw))
+    asyncio.run(tasks.execute(tid))
+    assert job(c,a,tid)["status"]=="pending"
+    assert job(c,a,tid)["retry_count"]==1
+    asyncio.run(make_due(available_at=now()-timedelta(seconds=1)))
+    asyncio.run(tasks.claim(tid))
+    asyncio.run(make_due(lease_until=now()-timedelta(seconds=1)))
+    asyncio.run(tasks.due())
+    assert job(c,a,tid)["error_code"]=="LEASE_EXPIRED"
+    assert job(c,a,tid)["status"]=="failed"
+
+def test_consent_and_limits(system, monkeypatch):
+    from hashlib import sha256
+    from app import settings
+    from app.fixtures import png
+    from app.tasks import execute
+    c,a=system
+    pid,eid=visit(c,a)
+    cid=post(c,a,f"patients/{pid}/image-consents",{"evidence_ref":str(uuid4())})["id"]
+    result=upload(c,a,eid,consent=cid)
+    post(c,a,f"patients/{pid}/image-consents/{cid}/revoke",None,status=200)
+    asyncio.run(execute(result["task_id"]))
+    assert job(c,a,result["task_id"])["error_code"]=="CONSENT_REQUIRED"
+    assert upload(c,a,eid,source="public",status=403)["detail"]["code"]=="IMAGE_NOT_APPROVED"
+    monkeypatch.setattr(settings, "PUBLIC_DIGESTS", {sha256(png("normal")).hexdigest()})
+    assert upload(c,a,eid,source="public",status=409)["detail"]["code"] == "CONSENT_REQUIRED"
+    assert upload(c,a,eid,source="public",consent=cid,status=409)["detail"]["code"] == "CONSENT_REQUIRED"
+    approved = post(c,a,f"patients/{pid}/image-consents",{"evidence_ref":str(uuid4())})["id"]
+    public_image = upload(c,a,eid,source="public",consent=approved)
+    asyncio.run(execute(public_image["task_id"]))
+    assert job(c,a,public_image["task_id"])["status"] == "succeeded"
+    audit = c.get(f"/v1/audit?target_id={public_image['task_id']}",headers=a["admin"]).json()
+    inference = next(event for event in audit if event["action"] == "ai_inference")
+    assert "ip" not in inference
+    assert inference["detail"]["image_inputs"] == [{"image_id":public_image["image_id"],"consent_id":approved}]
+    with monkeypatch.context() as m:
+        m.setattr(settings,"MAX_BYTES",64)
+        assert upload(c,a,eid,status=413)["detail"]["code"]=="IMAGE_TOO_LARGE"
+    with monkeypatch.context() as m:
+        m.setattr(settings,"UPLOADS_PER_MIN",1)
+        assert upload(c,a,eid,status=429)["detail"]["code"]=="RATE_LIMITED"
+
+def test_rules_boolean_semantics_and_validation(system):
+    from app.rules import evaluate
+    c,a=system
+    version=uuid4().hex
+    rules=[{"name":"conjunction","when":{"all":[{"history":"smoking"},
+        {"not":{"any":[{"symptom":"pain"},{"image_risk":"high"}]}}]},"level":"priority"},
+        {"name":"fallback","when":None,"level":"routine"}]
+    row=post(c,a,"rulesets",{"version":version,"rules":rules},who="admin")
+    assert evaluate(row["rules"],{"history":["smoking"],"symptom":[],"image_risk":["low"]})==("priority","conjunction")
+    assert evaluate(row["rules"],{"history":["smoking"],"symptom":["pain"],"image_risk":["low"]})==("routine","fallback")
+    assert post(c,a,"rulesets",{"version":version,"rules":rules},who="admin",status=409)["detail"]["code"]=="VERSION_EXISTS"
+    rules[0]["when"]={"exec":"unsafe"}
+    assert post(c,a,"rulesets",{"version":uuid4().hex,"rules":rules},who="admin",status=422)["detail"]["code"]=="INVALID_RULESET"
+
+def test_questionnaire_version_and_answer_types(system):
+    c,a = system
+    _,eid = visit(c,a)
+    version = uuid4().hex
+    post(c,a,"questionnaire-templates",{"version":version,"name":"sample","items":[
+        {"linkId":"bleeding","type":"boolean"},
+        {"linkId":"duration","type":"number"},
+        {"linkId":"sites","type":"multiple","options":["tongue","other"]}]},who="admin")
+    route = f"encounters/{eid}/questionnaire-responses"
+    data = {"template_version":version,"answers":{"bleeding":1,"duration":4,"sites":["tongue"]}}
+    assert post(c,a,route,data,status=422)["detail"]["code"]=="INVALID_ANSWERS"
+    data["answers"]["bleeding"] = True
+    assert post(c,a,route,data)["answers"] == data["answers"]
+    assert post(c,a,route,data,status=409)["detail"]["code"]=="RESPONSE_EXISTS"
+
+def test_audit_is_append_only_and_failure_rolls_back(system,monkeypatch,caplog):
+    from sqlalchemy import func, select, update
+    from sqlalchemy.exc import DatabaseError
+    from app.db import engine
+    from app.schema_v1 import patient
+    from app.schema_v3 import audit_log
+    import app.main as main
+    c,a = system
+    async def count():
+        async with engine.connect() as conn:
+            return await conn.scalar(select(func.count()).select_from(patient))
+    async def overwrite():
+        async with engine.begin() as conn:
+            await conn.execute(update(audit_log).values(action="overwrite"))
+    with pytest.raises(DatabaseError,match="append-only"):
+        asyncio.run(overwrite())
+    previous=asyncio.run(count())
+    private = "synthetic private questionnaire answer"
+    async def broken(*args,**kwargs):
+        try:
+            raise ValueError(private)
+        except ValueError as exc:
+            raise RuntimeError("test audit write failure") from exc
+    monkeypatch.setattr(main,"record",broken)
+    response = c.post("/v1/patients",json={"age":19,"sex":"unknown"},headers=a["screener"])
+    assert response.status_code == 500
+    assert response.json() == {"detail": {
+        "code": "INTERNAL_ERROR", "message": "Operation could not be completed",
+    }}
+    assert "INTERNAL_ERROR (RuntimeError)" in caplog.text
+    assert private not in caplog.text
+    assert "test audit write failure" not in caplog.text
+    assert asyncio.run(count())==previous
+
+
+def test_storage_failure_keeps_object_path_private(system, monkeypatch, caplog):
+    from app.storage import Filesystem
+
+    client, actors = system
+    _, encounter_id = visit(client, actors)
+    image_id = upload(client, actors, encounter_id)["image_id"]
+    route = f"/v1/images/{image_id}/content"
+    auth = actors["screener"]
+    assert client.get(route, headers=auth).status_code == 200
+
+    private = "/synthetic/private/object"
+    async def missing(self, lane, key):
+        raise FileNotFoundError(2, "No such file", private)
+
+    monkeypatch.setattr(Filesystem, "get", missing)
+    response = client.get(route, headers=auth)
+    assert response.status_code == 500
+    assert response.json()["detail"]["code"] == "INTERNAL_ERROR"
+    assert "INTERNAL_ERROR (FileNotFoundError)" in caplog.text
+    assert private not in caplog.text
+
+
+def test_postgres_json_rejects_invalid_values_before_binding(system):
+    import json
+    from app.db import _postgres_json_dumps
+
+    valid = {"answers": {"note": ["普通文本", "literal \\u0000"]}}
+    assert json.loads(_postgres_json_dumps(valid)) == valid
+    for invalid in (
+        {"answers": {"note": "private\x00text"}},
+        {"answers": [{"private\x00key": "answer"}]},
+        {"answers": {"note": "private\ud800text"}},
+        {"answers": {"number": float("nan")}},
+    ):
+        with pytest.raises(ValueError) as error:
+            _postgres_json_dumps(invalid)
+        assert "private" not in str(error.value)
+
+
+def test_patient_portal_ownership_and_revocation(system):
+    client, actors = system
+    patient, visit_id = visit(client, actors)
+    other, other_visit = visit(client, actors)
+    own_image = upload(client, actors, visit_id)["image_id"]
+    other_image = upload(client, actors, other_visit)["image_id"]
+    account_path = f"patients/{patient}/portal-account"
+    data = {"password": "Synthetic-test-password-123"}
+    post(client, actors, account_path, data, who="clinician", status=403)
+    account = post(client, actors, account_path, data, who="admin")
+    assert "password" not in account
+    login_response = client.post("/v1/auth/token", json={"username": account["username"], **data})
+    assert login_response.status_code == 200
+    portal = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+    assert client.get("/v1/patients/me", headers=portal).json()["id"] == patient
+    assert client.get(f"/v1/images/{own_image}/content", headers=portal).status_code == 200
+    assert client.get(f"/v1/images/{other_image}/content", headers=portal).status_code == 404
+    assert client.get(f"/v1/patients/{other}/timeline", headers=portal).status_code == 403
+    assert client.get("/v1/patients", headers=portal).status_code == 403
+    assert client.get("/v1/screenings", headers=portal).status_code == 403
+    assert client.get(f"/v1/screenings/{visit_id}", headers=portal).status_code == 403
+    assert client.get(f"/v1/followups?patient_id={patient}", headers=portal).status_code == 403
+    assert client.get(f"/v1/{account_path}", headers=portal).status_code == 405
+    assert client.delete(f"/v1/{account_path}", headers=actors["admin"]).status_code == 204
+    assert client.get("/v1/patients/me", headers=portal).status_code == 401
+
+
+def test_workspace_pagination_and_ownership(system, monkeypatch):
+    from app import main
+    from app.db import now
+    from app.tasks import execute
+
+    client, actors = system
+    timestamp = now()
+    monkeypatch.setattr(main, "now", lambda: timestamp)
+    pid, eid = visit(client, actors)
+    second = post(client, actors, "encounters", {"patient_id": pid})["id"]
+    foreign = post(client, actors, "patients", {"age": 47, "sex": "unknown"}, who="screener2")["id"]
+    foreign_visit = post(client, actors, "encounters", {"patient_id": foreign}, who="screener2")["id"]
+
+    def get(path, who="screener", expected_status=200, **params):
+        response = client.get(f"/v1/{path}", headers=actors[who], params=params)
+        assert response.status_code == expected_status, response.text
+        assert response.headers["cache-control"] == "no-store"
+        return response.json()
+
+    assert client.get("/v1/patients").status_code == 401
+    assert foreign not in {row["id"] for row in get("patients", limit=100)["items"]}
+    assert foreign in {row["id"] for row in get("patients", "clinician", limit=100)["items"]}
+    patient_page = get("patients", "clinician", limit=1)
+    next_page = get("patients", "clinician", limit=1, cursor=patient_page["next_cursor"])
+    assert next_page["items"][0]["id"] != patient_page["items"][0]["id"]
+    assert set(patient_page["items"][0]) == {"id", "age", "sex", "created_at"}
+    get("patients", expected_status=422, limit=101)
+    get("patients", expected_status=422, cursor="invalid")
+
+    filters = {"patient_id": pid, "status": "registered", "review_status": "pending"}
+    first_page = get("screenings", limit=1, **filters)
+    last_page = get("screenings", limit=1, cursor=first_page["next_cursor"], **filters)
+    assert [row["id"] for page in (first_page, last_page) for row in page["items"]] == sorted(
+        [eid, second], reverse=True)
+    assert last_page["next_cursor"] is None
+    assert get("screenings", patient_id=foreign)["items"] == []
+    assert get(f"screenings/{foreign_visit}", expected_status=404) == get(
+        f"screenings/{uuid4()}", expected_status=404)
+
+    uploaded = upload(client, actors, eid)
+    other_image = upload(client, actors, eid)
+    for item in (uploaded, other_image):
+        asyncio.run(execute(item["task_id"]))
+    review_path = f"tasks/{uploaded['task_id']}/reviews"
+    post(client, actors, review_path, {"decision": "rejected", "notes": "Synthetic first review"}, who="clinician")
+    post(client, actors, review_path, {"decision": "approved", "notes": "Synthetic second review"}, who="clinician")
+    detail = get(f"screenings/{eid}", limit=1)
+    next_images = get(f"screenings/{eid}", limit=1, cursor=detail["images"]["next_cursor"])["images"]
+    assert {detail["images"]["items"][0]["id"], next_images["items"][0]["id"]} == {
+        uploaded["image_id"], other_image["image_id"]}
+    assert "storage_key" not in detail["images"]["items"][0]
+    assert detail["review_status"] == "approved"
+    assert "notes" not in detail and "screener_id" not in detail
+    reviewed = get("screenings", patient_id=pid, review_status="approved")
+    assert [row["id"] for row in reviewed["items"]] == [eid]
+    assert get("followups", patient_id=foreign) == get("followups", patient_id=str(uuid4()))
+
+
+def test_lesion_history_and_clinician_correction(system):
+    from app.tasks import execute
+
+    client, actors = system
+    pid, eid = visit(client, actors)
+    later = post(client, actors, "encounters", {"patient_id": pid})["id"]
+    _, unrelated = visit(client, actors)
+    body = {"first_encounter_id": eid, "anatomical_site": "DEMO_TONGUE"}
+    post(client, actors, f"patients/{pid}/lesions",
+         body | {"first_encounter_id": unrelated}, who="clinician", status=409)
+    lesion = post(client, actors, f"patients/{pid}/lesions", body, who="clinician")
+    route = f"lesions/{lesion['id']}/observations"
+    observations = []
+    linked_images = []
+    for visit_id in (eid, later, unrelated):
+        uploaded = upload(client, actors, visit_id, site="DEMO_TONGUE")
+        ann = post(client, actors, f"images/{uploaded['image_id']}/annotations",
+                   {"coordinates": [[0.1, 0.1], [0.1, 0.4], [0.4, 0.4]], "kind": "uncertain"},
+                   who="clinician")
+        link = post(client, actors, route, {"annotation_id": ann["id"]}, who="clinician",
+                    status=409 if visit_id == unrelated else 201)
+        if visit_id != unrelated:
+            observations.append(link)
+            linked_images.append(uploaded["image_id"])
+            asyncio.run(execute(uploaded["task_id"]))
+    assert client.get(f"/v1/lesions/{lesion['id']}", headers=actors["clinician"]).json()["observations"] == observations
+    assert client.get(f"/v1/patients/{pid}/lesions", headers=actors["clinician"]).json()[0]["id"] == lesion["id"]
+    pair = {"baseline_image_id": linked_images[0], "followup_image_id": linked_images[1]}
+    post(client, actors, "tasks/longitudinal-compare", pair | {"lesion_id": str(uuid4())},
+         who="clinician", status=409, **{"Idempotency-Key": str(uuid4())})
+    comparison = post(client, actors, "tasks/longitudinal-compare", pair | {"lesion_id": lesion["id"]},
+                      who="clinician", status=202, **{"Idempotency-Key": str(uuid4())})
+    asyncio.run(execute(comparison["task_id"]))
+    assert job(client, actors, comparison["task_id"])["status"] == "succeeded"
+    tid = uploaded["task_id"]
+    review_path = f"tasks/{tid}/reviews"
+    review = {"decision": "approved", "notes": "Synthetic clinical review"}
+    post(client, actors, review_path, review, status=403)
+    post(client, actors, review_path, review, who="clinician", status=409)
+    asyncio.run(execute(tid))
+    original = job(client, actors, tid)["result"]
+    assert client.get(f"/v1/{review_path}", headers=actors["clinician"]).json()["status"] == "pending"
+    corrected = original | {"sharpness": 0.55}
+    post(client, actors, review_path, {"decision": "corrected", "notes": "Synthetic correction",
+                                      "corrected_result": corrected | {"simulated": False}},
+         who="clinician", status=422)
+    post(client, actors, review_path, {"decision": "corrected", "notes": "Synthetic correction",
+                                      "corrected_result": corrected}, who="clinician")
+    history = client.get(f"/v1/{review_path}", headers=actors["clinician"]).json()
+    assert history["status"] == "corrected" and history["reviews"][0]["corrected_result"] == corrected
+    assert job(client, actors, tid)["result"] == original
+
+
+def test_ct_consent_geometry_views_and_marker_roundtrip(system, monkeypatch):
+    import hashlib
+    import io
+    import struct
+
+    import numpy as np
+    from app import settings
+    from scripts.ct_sample import synthetic_archive
+
+    client, actors = system
+    pid, eid = visit(client, actors)
+    cid = post(client, actors, f"patients/{pid}/image-consents", {"evidence_ref": str(uuid4())})["id"]
+    route = f"/v1/encounters/{eid}/ct-studies?consent_id={cid}"
+    lesion = post(client, actors, f"patients/{pid}/lesions",
+                  {"first_encounter_id": eid, "anatomical_site": "DEMO_CT"}, who="clinician")
+    payload = synthetic_archive()
+    invalid = [synthetic_archive((0, 2, 5)), synthetic_archive(identifying=True),
+               synthetic_archive(shifted=True), b"Not a ZIP"]
+    ct_headers = headers(actors, "clinician", **{"Content-Type": "application/zip"})
+    assert client.post(route, content=payload, headers=ct_headers).status_code == 403
+    monkeypatch.setattr(settings, "CT_DIGESTS", {hashlib.sha256(item).hexdigest() for item in [payload, *invalid]})
+    assert client.post(route, content=payload, headers=headers(actors)).status_code == 403
+    for bad in invalid:
+        result = client.post(route, content=bad, headers=ct_headers)
+        assert result.status_code == 422, result.text
+        assert result.json()["detail"]["code"] == "INVALID_DICOM"
+    response = client.post(route, content=payload, headers=ct_headers)
+    assert response.status_code == 201, response.text
+    study = response.json()
+    assert client.post(route, content=payload, headers=ct_headers).json() == study
+    assert study["geometry"]["shape_zyx"] == [3, 24, 32]
+    assert study["geometry"]["spacing_xyz_mm"] == [0.5, 0.8, 2.0]
+    assert "storage_key" not in study
+    assert "archive_sha256" not in study
+    listing = client.get(route.split("?")[0], headers=actors["clinician"])
+    assert listing.json() == [study]
+    base = f"ct-studies/{study['id']}"
+    volume = client.get(f"/v1/{base}/volume", headers=actors["clinician"])
+    assert volume.status_code == 200
+    assert np.load(io.BytesIO(volume.content), allow_pickle=False)[:, 0, 0].tolist() == [-24, -4, 16]
+    for plane, dims in (("axial", (32, 24)), ("coronal", (32, 3)), ("sagittal", (24, 3))):
+        png = client.get(f"/v1/{base}/slices/{plane}?index=1", headers=actors["clinician"])
+        assert png.status_code == 200 and png.headers["content-type"] == "image/png"
+        assert struct.unpack("!II", png.content[16:24]) == dims
+    assert client.get(f"/v1/{base}/slices/axial?index=3", headers=actors["clinician"]).status_code == 422
+    marker = {"label_code": "DEMO_POINT", "lesion_id": lesion["id"]}
+    created = post(client, actors, f"{base}/markers",
+                   marker | {"space": "voxel_xyz", "position": [2, 3, 1]}, who="clinician")
+    assert created["lps_mm"] == pytest.approx([7.6, 21, 32])
+    reversed_point = post(client, actors, f"{base}/markers",
+                          marker | {"space": "lps_mm", "position": [7.6, 21, 32]}, who="clinician")
+    assert reversed_point["voxel_xyz"] == pytest.approx([2, 3, 1])
+    post(client, actors, f"{base}/markers",
+         marker | {"space": "voxel_xyz", "position": [99, 0, 0]}, who="clinician", status=422)
+    assert len(client.get(f"/v1/{base}/markers", headers=actors["clinician"]).json()) == 2
+    post(client, actors, f"patients/{pid}/image-consents/{cid}/revoke", None, status=200)
+    assert client.post(route, content=payload, headers=ct_headers).status_code == 409
+    assert client.get(f"/v1/{base}/volume", headers=actors["clinician"]).status_code == 409
+    assert client.get(route.split("?")[0], headers=actors["clinician"]).json() == []
