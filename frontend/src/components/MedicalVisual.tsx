@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowClockwise, Cube, Scan, Heartbeat, SpinnerGap, ArrowRight } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
-export default function MedicalVisual({ compact = false }: { compact?: boolean }) {
+import type { OralParticleRegion } from './oralParticles'
+const emptyRegions: readonly OralParticleRegion[] = []
+export default function MedicalVisual({ compact = false, particleRegions = emptyRegions }: { compact?: boolean; particleRegions?: readonly OralParticleRegion[] }) {
   const host = useRef<HTMLDivElement>(null)
   const rotate = useRef<(angle: number) => void>(() => {})
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   useEffect(() => {
+    setStatus('loading')
     let disposed = false
     let cleanup = () => {}
     async function init() {
       try {
-        const [THREE, { GLTFLoader }] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js')])
+        const [THREE, { GLTFLoader }, { createOralParticles }] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'), import('./oralParticles')])
         if (disposed || !host.current) return
         const element = host.current
         const scene = new THREE.Scene()
@@ -29,6 +32,10 @@ export default function MedicalVisual({ compact = false }: { compact?: boolean }
         element.appendChild(renderer.domElement)
         const root = new THREE.Group()
         scene.add(root)
+        let frame = 0
+        let particles: ReturnType<typeof createOralParticles> | undefined
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+        let visible = true
         // 柔和半球光做环境底，暖白主光塑形，弱冷边缘光把模型从浅底上分离；
         // 不再使用高强度蓝色补光，那是整体偏蓝过曝的主要来源。
         scene.add(new THREE.HemisphereLight(0xf5f8fc, 0xd9e2ec, .95))
@@ -45,8 +52,32 @@ export default function MedicalVisual({ compact = false }: { compact?: boolean }
           draw()
         }
         const observer = new ResizeObserver(resize); observer.observe(element)
+        const visibility = new IntersectionObserver(entries => { visible = entries[0]?.isIntersecting ?? false; resume() })
+        visibility.observe(element)
+        const animate = (time: number) => {
+          frame = 0
+          if (disposed || !visible || document.hidden || motion.matches) return
+          particles?.update(time / 1000, renderer.getPixelRatio())
+          draw()
+          frame = requestAnimationFrame(animate)
+        }
+        function resume() {
+          cancelAnimationFrame(frame)
+          frame = 0
+          if (disposed) return
+          particles?.update(0, renderer.getPixelRatio())
+          draw()
+          if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(animate)
+        }
+        document.addEventListener('visibilitychange', resume)
+        motion.addEventListener('change', resume)
         rotate.current = angle => { root.rotation.y += angle; draw() }
         const release = () => {
+          cancelAnimationFrame(frame)
+          visibility.disconnect()
+          document.removeEventListener('visibilitychange', resume)
+          motion.removeEventListener('change', resume)
+          particles?.dispose()
           observer.disconnect()
           root.traverse(object => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); (Array.isArray(object.material) ? object.material : [object.material]).forEach(m => m.dispose()) } })
           renderer.dispose(); renderer.domElement.remove()
@@ -109,12 +140,17 @@ export default function MedicalVisual({ compact = false }: { compact?: boolean }
         })
           // 轻微后仰，把资产顶部的腭部切面转出主视线，弱化低模截面感。
           root.add(model); root.rotation.y = -.42; root.rotation.x = -.05
+        // Region coordinates share the normalized anatomy's local space and rotate with it.
+        // Empty by default until a real localization source supplies regions.
+        particles = createOralParticles(model, particleRegions)
+        root.add(particles.group)
+        resume()
         draw(); setStatus('ready')
       } catch { if (!disposed) setStatus('error') }
     }
     init()
     return () => { disposed = true; rotate.current = () => {}; cleanup() }
-  }, [])
+  }, [particleRegions])
   return <div className={'medical-visual' + (compact ? ' visual-compact' : '')}>
     <div className="visual-label"><span className="status-dot" /> 医学三维示意 <span className="visual-demo">教育模型</span></div>
     <div ref={host} className="model-canvas" role="img" aria-label="公开授权口腔解剖模型，展示牙列及口腔软组织，非患者影像，非 AI 结果"/>

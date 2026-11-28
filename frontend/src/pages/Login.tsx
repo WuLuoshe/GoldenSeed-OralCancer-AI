@@ -1,3 +1,4 @@
+import AnimatedCheckbox from '../components/AnimatedCheckbox'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -79,7 +80,7 @@ export default function Login({ audience }: { audience: LoginAudience }) {
             <div className="input-wrap"><User size={20}/><input id="account" name="account" required disabled={busy} autoComplete="off" maxLength={80} value={account} onChange={e => { setAccount(e.target.value); setError('') }} placeholder={patient ? 'demo.patient' : '请输入演示账号'} aria-describedby="demo-credentials" aria-invalid={!!error}/></div>
             <label htmlFor="password">演示密码</label>
             <div className="input-wrap"><LockKey size={20}/><input id="password" name="password" required disabled={busy} autoComplete="off" type={visible ? 'text' : 'password'} maxLength={80} value={password} onChange={e => { setPassword(e.target.value); setError('') }} placeholder="请输入演示密码" aria-invalid={!!error} aria-describedby={error ? 'login-error' : undefined}/><button className="password-toggle icon-button" disabled={busy} type="button" aria-label={visible ? '隐藏密码' : '显示密码'} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlash size={20}/> : <Eye size={20}/>}</button></div>
-            <div className="form-options"><label className="checkbox-label"><input type="checkbox" disabled={busy} checked={remember} onChange={e => setRemember(e.target.checked)}/>记住演示账号</label><Link to={'/help/access?from=' + audience + '&topic=password'}>忘记密码</Link></div>
+            <div className="form-options"><label className="checkbox-label"><AnimatedCheckbox disabled={busy} checked={remember} onChange={e => setRemember(e.target.checked)}/><span className="checkbox-label__text">记住演示账号</span></label><Link to={'/help/access?from=' + audience + '&topic=password'}>忘记密码</Link></div>
             {error && <p className="form-error" role="alert" id="login-error">{error}</p>}
             <button className="button login-submit" disabled={busy} type="submit">{busy ? <><SpinnerGap className="spin" size={18}/>正在模拟登录…</> : <>登录演示系统 <ArrowRight size={18}/></>}</button>
           </form>

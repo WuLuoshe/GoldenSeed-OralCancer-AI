@@ -1,3 +1,4 @@
+import AnimatedCheckbox from '../components/AnimatedCheckbox'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, SignOut, ShieldCheck, FolderOpen, UserCheck, Info, LockKey, CheckCircle } from '@phosphor-icons/react'
@@ -45,7 +46,7 @@ export function ConfirmProfile() {
     <div className="onboarding-card"><span className="state-icon"><UserCheck size={37}/></span><span className="status-badge">首次演示体验</span><h1>确认资料，连接您的关怀</h1><p>这里只核对已录入的演示资料，无需重复填写。<br/>请勿提交真实患者信息。</p>
       <dl className="profile-details"><div><dt>姓名</dt><dd>{patientProfile.displayName}</dd></div><div><dt>档案编号</dt><dd>{patientProfile.recordId}</dd></div><div><dt>管理团队</dt><dd>{patientProfile.careTeam}</dd></div></dl>
       <p className="caption">{patientProfile.note}</p>
-      <label className="checkbox-label profile-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>我已了解上述为演示资料，继续体验</label>
+      <label className="checkbox-label profile-check"><AnimatedCheckbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/><span className="checkbox-label__text">我已了解上述为演示资料，继续体验</span></label>
       <button className="button login-submit" disabled={!confirmed} onClick={confirmPatientProfile}>确认并进入工作台 <ArrowRight size={18}/></button>
       <Link className="text-link" to="/help/access?from=patient&topic=profile">资料有误？查看处理方式</Link>
     </div>
