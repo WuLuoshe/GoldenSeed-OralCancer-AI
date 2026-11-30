@@ -1,0 +1,250 @@
+{
+  "generated_at": "2026-11-30T13:16:55+00:00",
+  "data_type": "synthetic_simulated",
+  "note": "合成数据仅验证流程正确性，指标不代表真实临床性能。",
+  "cv": {
+    "folds": 5,
+    "per_class": 600,
+    "n_total": 3000,
+    "seed": 143,
+    "results": {
+      "fusion": {
+        "acc5": {
+          "mean": 0.9803,
+          "std": 0.01,
+          "ci95_half": 0.0124,
+          "folds": [
+            0.9883,
+            0.9633,
+            0.98,
+            0.985,
+            0.985
+          ]
+        },
+        "macro_f1_5": {
+          "mean": 0.9804,
+          "std": 0.0099,
+          "ci95_half": 0.0123,
+          "folds": [
+            0.9883,
+            0.9635,
+            0.9801,
+            0.9851,
+            0.985
+          ]
+        },
+        "risk_auroc": {
+          "mean": 0.998,
+          "std": 0.002,
+          "ci95_half": 0.0025,
+          "folds": [
+            0.9989,
+            0.9945,
+            0.999,
+            0.9983,
+            0.9993
+          ]
+        }
+      },
+      "image_only": {
+        "acc5": {
+          "mean": 0.8627,
+          "std": 0.0144,
+          "ci95_half": 0.0179,
+          "folds": [
+            0.87,
+            0.8433,
+            0.8667,
+            0.88,
+            0.8533
+          ]
+        },
+        "macro_f1_5": {
+          "mean": 0.864,
+          "std": 0.0147,
+          "ci95_half": 0.0183,
+          "folds": [
+            0.8706,
+            0.8447,
+            0.8683,
+            0.8822,
+            0.854
+          ]
+        },
+        "risk_auroc": {
+          "mean": 0.95,
+          "std": 0.0136,
+          "ci95_half": 0.0168,
+          "folds": [
+            0.953,
+            0.9315,
+            0.9563,
+            0.9668,
+            0.9423
+          ]
+        }
+      },
+      "symptom_only": {
+        "acc5": {
+          "mean": 0.959,
+          "std": 0.0052,
+          "ci95_half": 0.0065,
+          "folds": [
+            0.96,
+            0.96,
+            0.955,
+            0.9533,
+            0.9667
+          ]
+        },
+        "macro_f1_5": {
+          "mean": 0.9591,
+          "std": 0.0051,
+          "ci95_half": 0.0063,
+          "folds": [
+            0.96,
+            0.9599,
+            0.9553,
+            0.9536,
+            0.9667
+          ]
+        },
+        "risk_auroc": {
+          "mean": 0.9957,
+          "std": 0.001,
+          "ci95_half": 0.0012,
+          "folds": [
+            0.9958,
+            0.9963,
+            0.9939,
+            0.9962,
+            0.996
+          ]
+        }
+      }
+    }
+  },
+  "robustness": {
+    "n_test": 600,
+    "seed": 244,
+    "n_train": 2400,
+    "noise": {
+      "image_feature_sigma": "k × 训练集各维标准差（k 见 grid.image_noise）",
+      "missing_fields": [
+        "smoking",
+        "alcohol",
+        "betel_quid",
+        "burning_sensation",
+        "mucosal_striae",
+        "pain_nrs",
+        "mouth_opening_mm",
+        "lymph_node"
+      ]
+    },
+    "baseline": {
+      "acc5": 0.98,
+      "macro_f1_5": 0.98,
+      "risk_auroc": 0.9979,
+      "risk_sens": 0.9806,
+      "risk_spec": 0.975
+    },
+    "grid": [
+      {
+        "image_noise": 0.1,
+        "missing_rate": 0.0,
+        "acc5": 0.98,
+        "macro_f1_5": 0.98,
+        "risk_auroc": 0.9978,
+        "acc5_delta": 0.0
+      },
+      {
+        "image_noise": 0.1,
+        "missing_rate": 0.1,
+        "acc5": 0.93,
+        "macro_f1_5": 0.9296,
+        "risk_auroc": 0.9891,
+        "acc5_delta": -0.05
+      },
+      {
+        "image_noise": 0.1,
+        "missing_rate": 0.3,
+        "acc5": 0.7517,
+        "macro_f1_5": 0.742,
+        "risk_auroc": 0.9609,
+        "acc5_delta": -0.2283
+      },
+      {
+        "image_noise": 0.1,
+        "missing_rate": 0.5,
+        "acc5": 0.6183,
+        "macro_f1_5": 0.5803,
+        "risk_auroc": 0.9486,
+        "acc5_delta": -0.3617
+      },
+      {
+        "image_noise": 0.25,
+        "missing_rate": 0.0,
+        "acc5": 0.975,
+        "macro_f1_5": 0.9751,
+        "risk_auroc": 0.9977,
+        "acc5_delta": -0.005
+      },
+      {
+        "image_noise": 0.25,
+        "missing_rate": 0.1,
+        "acc5": 0.93,
+        "macro_f1_5": 0.9296,
+        "risk_auroc": 0.9895,
+        "acc5_delta": -0.05
+      },
+      {
+        "image_noise": 0.25,
+        "missing_rate": 0.3,
+        "acc5": 0.7533,
+        "macro_f1_5": 0.7435,
+        "risk_auroc": 0.9613,
+        "acc5_delta": -0.2267
+      },
+      {
+        "image_noise": 0.25,
+        "missing_rate": 0.5,
+        "acc5": 0.6183,
+        "macro_f1_5": 0.5808,
+        "risk_auroc": 0.9489,
+        "acc5_delta": -0.3617
+      },
+      {
+        "image_noise": 0.5,
+        "missing_rate": 0.0,
+        "acc5": 0.9717,
+        "macro_f1_5": 0.9718,
+        "risk_auroc": 0.9969,
+        "acc5_delta": -0.0083
+      },
+      {
+        "image_noise": 0.5,
+        "missing_rate": 0.1,
+        "acc5": 0.9133,
+        "macro_f1_5": 0.9123,
+        "risk_auroc": 0.9869,
+        "acc5_delta": -0.0667
+      },
+      {
+        "image_noise": 0.5,
+        "missing_rate": 0.3,
+        "acc5": 0.7483,
+        "macro_f1_5": 0.7384,
+        "risk_auroc": 0.9601,
+        "acc5_delta": -0.2317
+      },
+      {
+        "image_noise": 0.5,
+        "missing_rate": 0.5,
+        "acc5": 0.6183,
+        "macro_f1_5": 0.5789,
+        "risk_auroc": 0.9451,
+        "acc5_delta": -0.3617
+      }
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "version": "0.1.0",
+  "trained_at": "2026-11-10T07:06:26+00:00",
+  "data": {
+    "type": "synthetic_simulated",
+    "seed": 42,
+    "per_class": {
+      "train": 400,
+      "val": 100,
+      "test": 100
+    },
+    "counts": {
+      "train": 2000,
+      "val": 500,
+      "test": 500
+    }
+  },
+  "features": {
+    "image_dim": 31,
+    "symptom_dim": 29
+  },
+  "n_test": 500,
+  "calibration": {
+    "method": "temperature_scaling",
+    "temperature": 0.6763,
+    "fit_on": "val"
+  },
+  "test": {
+    "fusion": {
+      "acc5": 0.992,
+      "macro_f1_5": 0.9920098502462562,
+      "per_class_recall": {
+        "Normal": 1.0,
+        "OLK": 0.99,
+        "OLP": 0.99,
+        "OSF": 0.99,
+        "OCA": 0.99
+      },
+      "risk_auroc": 0.9999166666666667,
+      "risk_sens": 0.9933333333333333,
+      "risk_spec": 0.995,
+      "confusion_matrix": [
+        [
+          100,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          99,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          99,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          99,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          99
+        ]
+      ]
+    },
+    "image_only": {
+      "acc5": 0.876,
+      "macro_f1_5": 0.8774580011196937,
+      "per_class_recall": {
+        "Normal": 0.83,
+        "OLK": 0.85,
+        "OLP": 0.9,
+        "OSF": 0.89,
+        "OCA": 0.91
+      },
+      "risk_auroc": 0.9659333333333333,
+      "risk_sens": 0.93,
+      "risk_spec": 0.865
+    },
+    "symptom_only": {
+      "acc5": 0.958,
+      "macro_f1_5": 0.9582160516212218,
+      "per_class_recall": {
+        "Normal": 1.0,
+        "OLK": 0.88,
+        "OLP": 0.95,
+        "OSF": 0.99,
+        "OCA": 0.97
+      },
+      "risk_auroc": 0.9953833333333333,
+      "risk_sens": 0.96,
+      "risk_spec": 0.975
+    }
+  }
+}

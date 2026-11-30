@@ -1,0 +1,35 @@
+# 融合模块配置（草案 v0.1）
+version: 0.1.0
+
+model:
+  # 相对 fusion/ 目录
+  path: artifacts/model.pkl
+
+data:
+  synthetic:
+    seed: 42
+    # 每类样本数（5 类）
+    per_class:
+      train: 400
+      val: 100
+      test: 100
+
+inference:
+  max_images: 10
+  # 本地路径影像白名单：只有该目录下的文件允许读取（相对 screening 根目录，可写绝对路径）。
+  # data URI / base64 不受此限；设为空则关闭路径读取（只接受 base64）。
+  image_root: data/images
+  # 高风险概率分级：仅用于复核优先级排序，不改变“全部结果需复核”
+  priority_thresholds:
+    high: 0.65
+    medium: 0.35
+  # 类别置信度：top1 与 top2 的概率差（margin）低于阈值时，判定类别区分度不足
+  confidence:
+    low_margin: 0.10
+    medium_margin: 0.25
+  # 概率分档展示：前端按档位展示，原始百分比折叠到详情，避免“100%”被误读为确诊
+  probability_bands:
+    low: 0.10
+    medium: 0.50
+  review_required: true
+  disclaimer: "本结果为辅助提示，不构成诊断结论，必须由医生复核。"

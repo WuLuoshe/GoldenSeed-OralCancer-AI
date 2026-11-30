@@ -1,0 +1,23 @@
+{
+  "type": "synthetic_simulated",
+  "seed": 42,
+  "classes": [
+    "Normal",
+    "OLK",
+    "OLP",
+    "OSF",
+    "OCA"
+  ],
+  "per_class": {
+    "train": 400,
+    "val": 100,
+    "test": 100
+  },
+  "counts": {
+    "train": 2000,
+    "val": 500,
+    "test": 500
+  },
+  "generated_at": "2026-11-10T07:06:26+00:00",
+  "license_note": "程序生成，不含第三方影像或患者数据；仅用于流程验证"
+}

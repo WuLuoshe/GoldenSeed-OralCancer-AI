@@ -48,6 +48,11 @@ temp/
 *.tmp
 *.pid
 
+# Python virtual environments for local runs (per-clone, never committed)
+.venv/
+.venv-04/
+venv/
+
 # Outputs, datasets and patient materials
 outputs/
 runs/
