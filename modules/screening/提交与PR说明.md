@@ -46,9 +46,9 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 
 - 影像 31 维统计特征 + 症状 29 维编码，融合 60 维；含影像/症状单支消融
 - 合成数据生成、温度校准、红旗规则、逐特征贡献解释
-- 推理接口 health / model-info / infer，真实 HTTP 冒烟通过
+- 推理接口 health / model-info / infer / review，真实 HTTP 冒烟通过
 - 测试集 n=500：融合 acc5 0.992，仅影像 0.876，仅症状 0.958
-- 13 个融合用例 + 11 个采集用例，共 24 passed
+- 14 个融合用例 + 11 个采集用例，共 25 passed
 ```
 
 ## 3. PR 标题与正文模板
@@ -67,7 +67,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - 合成数据生成、训练脚本、推理接口、演示脚本
 
 ## 验证
-- `pytest tests fusion/tests -q` → 24 passed
+- `pytest tests fusion/tests -q` → 25 passed（14 融合 + 11 采集）
 - 真实 uvicorn 冒烟：health / model-info / infer 200，缺主诉 422，未知 record_id 404
 - 指标见 docs/05-实验报告.md；测试细节见 fusion/测试记录.md
 
@@ -75,12 +75,12 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 全部为程序生成合成样例（synthetic_simulated），不含真实影像与病历；接口固定 review_required=true 与免责声明，不输出确诊结论。
 
 ## 未完成项
-见 docs/07-未完成项说明.md（真实数据、BiomedCLIP 骨干、复核页面、鉴权联调、字段冻结）。
+见 docs/07-未完成项说明.md（真实数据、BiomedCLIP 骨干、复核页迁移正式前端、鉴权联调、字段冻结）。
 
 ## 审查关注点
 1. 融合特征口径是否与字段字典一致
 2. 缺失校验分级是否过严（block 仅主诉与部位）
-3. artifacts 是否需要入库（当前仅提交指标与图，模型可由 train.py 再生）
+3. artifacts 入库口径：`model.pkl`（6.8KB）已入库，`metrics.json` / `dataset_manifest.json` 为文本产物，均可由 `fusion.train` 再生
 ```
 
 ## 4. 入仓前检查清单
@@ -89,7 +89,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - [ ] 不含真实患者信息、影像、密钥（已扫描：无）
 - [ ] 无 >2MB 文件（当前最大为 `fusion/artifacts/sample_images.png` 1.2MB，属合成样例展示图，可提交）
 - [ ] `.gitignore` 已覆盖 `.venv-04/`、`data/*.db`、`*.pt` 等权重格式
-- [ ] 文档与代码口径一致（31 维影像 / 29 维症状 / 60 维融合；24 用例）
+- [ ] 文档与代码口径一致（31 维影像 / 29 维症状 / 60 维融合；25 用例）
 - [ ] `docs/07-未完成项说明.md` 已随提交附上
 
 ## 5. 操作步骤（具备 git 后）

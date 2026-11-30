@@ -18,14 +18,19 @@
 | `docs/08-复核页面.md` | 医生复核台的使用方式、交互与限制 | 第 2 项 |
 | `提交与PR说明.md` | 分支规划、commit/PR 文案、入仓检查清单、操作步骤 | 两项 |
 | `测试记录.md` | 第 1 项 11 个用例的实际运行结果 | 第 1 项 |
-| `fusion/测试记录.md` | 融合 13 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
+| `fusion/测试记录.md` | 融合 14 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
 | `api/` | 采集服务原型（FastAPI + SQLite） | 第 1 项 |
 | `fusion/` | 预处理、特征、合成数据、模型、训练、推理接口、演示 | 第 2 项 |
-| `tests/`、`fusion/tests/` | 接口与融合自动化测试（pytest，共 24 用例） | 两项 |
+| `tests/`、`fusion/tests/` | 接口与融合自动化测试（pytest，共 25 用例） | 两项 |
 
 ## 快速开始
 
-依赖装在仓库根 `.venv-04`（fastapi / uvicorn / pytest / pandas / scikit-learn / matplotlib / pyyaml）。
+依赖装在仓库根 `.venv-04`（fastapi / uvicorn / pytest / pandas / scikit-learn / matplotlib / pyyaml）。新克隆仓库不自带该环境（已 gitignore），首次运行先建：
+
+```powershell
+C:\Python311\python.exe -m venv .venv-04
+.\.venv-04\Scripts\python.exe -m pip install fastapi uvicorn pytest httpx numpy scikit-learn pillow matplotlib pyyaml joblib scipy
+```
 
 ```powershell
 cd modules\screening
@@ -60,7 +65,9 @@ modules/screening/
 │   ├── 03-接口约定.md
 │   ├── 04-数据与许可说明.md
 │   ├── 05-实验报告.md
-│   └── 06-推理接口.md
+│   ├── 06-推理接口.md
+│   ├── 07-未完成项说明.md
+│   └── 08-复核页面.md
 ├── api/                     # 第 1 项：采集服务
 │   ├── fields.py            # 字段字典（单一事实来源，改字段先改这里）
 │   ├── store.py             # SQLite 存储层
@@ -72,11 +79,12 @@ modules/screening/
 │   ├── data_sim.py          # 合成样例生成（影像绘制 + 症状分布 + 非典型样例）
 │   ├── model.py             # 融合模型、双分支消融、温度校准、贡献解释、持久化
 │   ├── train.py             # 训练/评估入口（三组指标 + 图件 + 产物）
-│   ├── api.py               # 推理接口（health / model-info / infer）
+│   ├── api.py               # 推理接口（health / model-info / infer / review）
 │   ├── demo.py              # 单例演示
-│   ├── tests/               # 13 个用例
+│   ├── static/              # 医生复核台 review.html 与渲染截图
+│   ├── tests/               # 14 个用例
 │   ├── 测试记录.md
-│   └── artifacts/           # 训练产物（是否入库待组内确认）
+│   └── artifacts/           # 训练产物（已入库，可由 fusion.train 再生）
 ├── tests/
 │   └── test_api.py          # 第 1 项 11 个用例
 └── data/
@@ -107,5 +115,5 @@ modules/screening/
 - [ ] 字段清单与王斌逐项确认后冻结 v1.0
 - [ ] 真实/公开数据申请与去标识，重估指标与校准
 - [ ] 影像骨干替换为 BiomedCLIP（需装 torch cu128 + open_clip_torch）
-- [ ] 模型权重是否入库、`artifacts/` 是否加入 `.gitignore`（需组内确认）
+- [x] 模型权重已入库（`artifacts/model.pkl`，6.8KB，可由 `fusion.train` 再生），`artifacts/` 不加入 `.gitignore`，便于他人克隆后直接跑接口
 - [x] 已提交 `feature/yangrenjie-screening` 分支并发起 PR #12（目标 `develop`，待审查）
