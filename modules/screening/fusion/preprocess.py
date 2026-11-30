@@ -14,20 +14,61 @@ from PIL import Image, ImageOps
 
 TARGET_SIZE = 224
 MIN_SIDE = 32
+IMG_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp")
 
 
 class ImageError(ValueError):
-    """影像不可用（读取失败 / 尺寸过小 / 格式不支持）。"""
+    """影像不可用（读取失败 / 尺寸过小 / 格式不支持 / 路径越界）。"""
 
 
-def load_image(src: str) -> Image.Image:
-    """支持三种输入：本地路径、data URI（data:image/...;base64,xxx）、原始 base64。"""
+def resolve_within(path: str, root: str) -> str:
+    """把 path 解析到 root 之内，越界（含 `..` 与符号链接逃逸）直接拒绝。
+
+    相对路径按 root 解析；绝对路径必须落在 root 之下。返回解析后的真实绝对路径。
+    """
+    root_abs = os.path.realpath(root)
+    target = path if os.path.isabs(path) else os.path.join(root_abs, path)
+    target_abs = os.path.realpath(target)
+    try:
+        common = os.path.commonpath([root_abs, target_abs])
+    except ValueError:  # Windows 上不同盘符会抛 ValueError
+        raise ImageError("影像路径不在允许目录内") from None
+    if os.path.normcase(common) != os.path.normcase(root_abs):
+        raise ImageError("影像路径不在允许目录内（只接受 image_root 之下的文件或 base64/data URI）")
+    return target_abs
+
+
+def _looks_like_path(src: str) -> bool:
+    """区分本地路径与 URL/base64。
+
+    base64 字母表含 '/'，所以不能只看有无分隔符；用「绝对路径 / 影像后缀 / 真实存在」
+    三个较强信号判定，避免把 base64 误当路径去做目录校验。
+    """
+    low = src.strip().lower()
+    if low.startswith(("data:", "http://", "https://")):
+        return False
+    if os.path.isabs(src) or low.endswith(IMG_SUFFIXES):
+        return True
+    if low.startswith(("./", "../", ".\\", "..\\")):  # 显式相对路径（含 .. 逃逸尝试）
+        return True
+    return os.path.exists(src)
+
+
+def load_image(src: str, root: str | None = None) -> Image.Image:
+    """支持三种输入：本地路径、data URI（data:image/...;base64,xxx）、原始 base64。
+
+    root 非空时，本地路径必须位于 root 之内（见 resolve_within）；HTTP(S) URL 不支持，
+    需由调用方先下载为字节或 base64。
+    """
     try:
         if isinstance(src, str) and src.startswith("data:image"):
             raw = base64.b64decode(src.split(",", 1)[1])
             img = Image.open(io.BytesIO(raw))
-        elif isinstance(src, str) and os.path.exists(src):
-            img = Image.open(src)
+        elif isinstance(src, str) and (_looks_like_path(src) or os.path.exists(src)):
+            target = resolve_within(src, root) if root else src
+            if not os.path.exists(target):
+                raise ImageError(f"影像不存在: {src[:120]}")
+            img = Image.open(target)
         elif isinstance(src, str):
             # 兜底按原始 base64 处理（长度太短直接报错，避免误把路径当编码）
             if len(src) < 64:

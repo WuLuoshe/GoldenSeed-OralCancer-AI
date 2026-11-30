@@ -16,6 +16,9 @@ data:
 
 inference:
   max_images: 10
+  # 本地路径影像白名单：只有该目录下的文件允许读取（相对 screening 根目录，可写绝对路径）。
+  # data URI / base64 不受此限；设为空则关闭路径读取（只接受 base64）。
+  image_root: data/images
   # 高风险概率分级：仅用于复核优先级排序，不改变“全部结果需复核”
   priority_thresholds:
     high: 0.65

@@ -18,10 +18,10 @@
 | `docs/08-复核页面.md` | 医生复核台的使用方式、交互与限制 | 第 2 项 |
 | `提交与PR说明.md` | 分支规划、commit/PR 文案、入仓检查清单、操作步骤 | 两项 |
 | `测试记录.md` | 第 1 项 11 个用例的实际运行结果 | 第 1 项 |
-| `fusion/测试记录.md` | 融合 18 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
+| `fusion/测试记录.md` | 融合 22 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
 | `api/` | 采集服务原型（FastAPI + SQLite） | 第 1 项 |
-| `fusion/` | 预处理、特征、合成数据、模型、训练、推理接口、演示 | 第 2 项 |
-| `tests/`、`fusion/tests/` | 接口与融合自动化测试（pytest，共 29 用例） | 两项 |
+| `fusion/` | 预处理、特征、合成数据、模型、训练、交叉验证、推理接口、演示 | 第 2 项 |
+| `tests/`、`fusion/tests/` | 接口与融合自动化测试（pytest，共 33 用例） | 两项 |
 
 ## 快速开始
 
@@ -40,6 +40,9 @@ cd modules\screening
 
 # 第 2 项：训练 + 评估（产出 fusion/artifacts/，CPU 约 40 秒）
 ..\..\.venv-04\Scripts\python.exe -m fusion.train
+
+# 第 2 项：5 折交叉验证 + 鲁棒性扫描（约 4 分钟，产出 validation.json 与两张图）
+..\..\.venv-04\Scripts\python.exe -m fusion.validate --folds 5 --per-class 600
 
 # 第 2 项：单例演示（打印概率、优先级、红旗、贡献）
 ..\..\.venv-04\Scripts\python.exe -m fusion.demo --class OCA --seed 4
@@ -81,11 +84,12 @@ modules/screening/
 │   ├── train.py             # 训练/评估入口（三组指标 + 图件 + 产物）
 │   ├── api.py               # 推理接口（health / model-info / infer / review）
 │   ├── scoring.py           # 概率分档与置信度门控（API 与 demo 共用）
+│   ├── validate.py          # 5 折交叉验证 + 缺失/噪声鲁棒性扫描
 │   ├── demo.py              # 单例演示
 │   ├── static/              # 医生复核台 review.html 与渲染截图
-│   ├── tests/               # 18 个用例
+│   ├── tests/               # 22 个用例
 │   ├── 测试记录.md
-│   └── artifacts/           # 训练产物（已入库，可由 fusion.train 再生）
+│   └── artifacts/           # 训练产物与验证产物（已入库，可由 fusion.train / fusion.validate 再生）
 ├── tests/
 │   └── test_api.py          # 第 1 项 11 个用例
 └── data/
@@ -108,6 +112,7 @@ modules/screening/
 - 接口因此默认按 `probability_bands` 分档展示，并用 `top1_top2_margin < 0.10` 做低置信门控（降一档优先级并留痕）；阈值是经验默认值，未用真实数据验证。
 - `POST /infer` 请求体为 pydantic `InferRequest`，字段说明以 `/openapi.json` 为准，不靠文档手工维护。
 - 影像编码器为统计特征基线，尚未接入 BiomedCLIP / DINOv3。
+- **本地路径影像只允许读 `data/images/`（`inference.image_root`）之下的文件**，`..`、符号链接、同前缀目录都会被拒；该目录已被 `.gitignore` 忽略，影像不会误提交。data URI / base64 不受此限（见《06-推理接口.md》§5.7）。
 - 推理接口无鉴权、无速率限制，禁止暴露公网。
 
 ## 未完成事项（下一步）
@@ -118,5 +123,7 @@ modules/screening/
 - [ ] 字段清单与王斌逐项确认后冻结 v1.0
 - [ ] 真实/公开数据申请与去标识，重估指标与校准
 - [ ] 影像骨干替换为 BiomedCLIP（需装 torch cu128 + open_clip_torch）
+- [x] 影像本地路径白名单（`inference.image_root`），越界 40002 拒绝
+- [x] 5 折交叉验证与缺失/噪声鲁棒性扫描（`fusion/validate.py` → `artifacts/validation.json`）
 - [x] 模型权重已入库（`artifacts/model.pkl`，6.8KB，可由 `fusion.train` 再生），`artifacts/` 不加入 `.gitignore`，便于他人克隆后直接跑接口
 - [x] 已提交 `feature/yangrenjie-screening` 分支并发起 PR #12（目标 `develop`，待审查）

@@ -116,7 +116,7 @@ def _load_record(db_path: str, record_id: str) -> dict | None:
 
 
 def create_app(config_path: str | None = None, model_path: str | None = None,
-               db_path: str | None = None):
+               db_path: str | None = None, image_root: str | None = None):
     with open(config_path or CONFIG_PATH, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
@@ -128,6 +128,15 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
     conf_cfg = infer_cfg.get("confidence", {})
     bands = infer_cfg.get("probability_bands", {})
     disclaimer = infer_cfg.get("disclaimer", "本结果为辅助提示，不构成诊断结论，必须由医生复核。")
+
+    # 影像路径白名单：只允许读取 image_root 之下的文件，避免接口被用来读任意本地文件
+    root_cfg = image_root or infer_cfg.get("image_root")
+    img_root = None
+    if root_cfg:
+        img_root = root_cfg if os.path.isabs(root_cfg) else os.path.join(SCREENING_ROOT, root_cfg)
+        img_root = os.path.normpath(img_root)
+        if not os.path.isdir(img_root):
+            print(f"[warn] image_root 不存在，本地路径影像将全部拒绝: {img_root}")
 
     mp = (model_path or os.environ.get("FUSION_MODEL")
           or os.path.join(HERE, cfg.get("model", {}).get("path", "artifacts/model.pkl")))
@@ -185,6 +194,8 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
                                      "medium_margin": float(conf_cfg.get("medium_margin", 0.25))},
             "probability_bands": {"low": float(bands.get("low", 0.10)),
                                  "medium": float(bands.get("medium", 0.50))},
+            "image_policy": {"path_root": img_root, "allow_local_path": bool(img_root),
+                             "allow_base64_or_data_uri": True},
             "disclaimer": disclaimer,
         })
 
@@ -221,7 +232,7 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
         arrays = []
         for idx, src in enumerate(images):
             try:
-                arrays.append(to_array(load_image(src)))
+                arrays.append(to_array(load_image(src, root=img_root)))
             except ImageError as exc:
                 return _err(40002, f"影像不可用：{exc}", {"image_index": idx}, 422)
 

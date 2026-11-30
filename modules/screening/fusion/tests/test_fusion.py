@@ -73,6 +73,30 @@ def test_preprocess_rejects_tiny_image():
         preprocess.preprocess(_data_uri(Image.new("RGB", (8, 8), (200, 100, 90))))
 
 
+def test_load_image_enforces_root(tmp_path):
+    """路径白名单：root 之内的相对/绝对路径可读，越界与 `..` 逃逸一律拒绝。"""
+    root = tmp_path / "images"
+    root.mkdir()
+    inside = root / "ok.png"
+    Image.new("RGB", (200, 200), (205, 150, 145)).save(inside)
+    outside = tmp_path / "outside.png"
+    Image.new("RGB", (200, 200), (205, 150, 145)).save(outside)
+    sibling = tmp_path / "sibling"
+    sibling.mkdir()
+    (sibling / "x.png").write_bytes(inside.read_bytes())
+
+    assert preprocess.load_image(str(inside), root=str(root)).size == (200, 200)
+    # 相对路径按 root 解析
+    assert preprocess.load_image("ok.png", root=str(root)).size == (200, 200)
+    for bad in (str(outside), str(sibling / "x.png"), str(root / ".." / "outside.png")):
+        with pytest.raises(preprocess.ImageError) as ei:
+            preprocess.load_image(bad, root=str(root))
+        assert "允许目录" in str(ei.value)
+    # 前缀相同但不是同一目录（images2 之类）也必须拒绝
+    with pytest.raises(preprocess.ImageError):
+        preprocess.load_image(str(tmp_path / "images_evil" / "x.png"), root=str(root))
+
+
 # ---------------- 特征 ----------------
 
 def test_image_feature_dim():
@@ -292,3 +316,74 @@ def test_infer_rejects_unusable_image(trained, tmp_path):
     body = resp.json()
     assert body["code"] == 40002
     assert body["data"]["image_index"] == 0
+
+
+def test_infer_rejects_path_outside_image_root(trained, tmp_path):
+    """接口不能被当成任意文件读取器：image_root 之外的文件路径必须 422 拒绝。"""
+    db = str(tmp_path / "triage.db")
+    record_id, _ = _seed_screening(db)
+    root = tmp_path / "imgs"
+    root.mkdir()
+    outside = tmp_path / "outside.png"
+    Image.new("RGB", (200, 200), (205, 150, 145)).save(outside)
+
+    client = TestClient(create_fusion_app(model_path=trained["model"], db_path=db,
+                                          image_root=str(root)))
+    resp = client.post("/api/v1/fusion/infer",
+                       json={"record_id": record_id, "images": [str(outside)]})
+    assert resp.status_code == 422, resp.text
+    body = resp.json()
+    assert body["code"] == 40002
+    assert body["data"]["image_index"] == 0
+    assert "允许目录" in body["message"]
+
+    info = client.get("/api/v1/fusion/model-info").json()["data"]["image_policy"]
+    assert info["allow_local_path"] is True
+    assert os.path.normcase(os.path.realpath(info["path_root"])) == os.path.normcase(str(root))
+
+
+def test_infer_accepts_path_inside_image_root(trained, tmp_path):
+    db = str(tmp_path / "triage.db")
+    record_id, _ = _seed_screening(db)
+    root = tmp_path / "imgs"
+    root.mkdir()
+    data_sim.synth_image("OLK", random.Random(31)).save(root / "olk-01.png")
+
+    client = TestClient(create_fusion_app(model_path=trained["model"], db_path=db,
+                                          image_root=str(root)))
+    resp = client.post("/api/v1/fusion/infer",
+                       json={"record_id": record_id, "images": ["olk-01.png"]})
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data["mode"] == "multimodal"
+    assert data["inputs"]["image_count"] == 1
+
+
+def test_validation_cv_and_robustness(tmp_path):
+    """交叉验证与鲁棒性脚本：结构完整、指标在合法区间、产物落盘。"""
+    from fusion import validate
+    out = tmp_path / "val"
+    payload = validate.run(TINY_CFG, str(out), folds=3, per_class=20)
+
+    cv = payload["cv"]["results"]
+    assert set(cv) == {"fusion", "image_only", "symptom_only"}
+    for name in cv:
+        assert 0.0 <= cv[name]["acc5"]["mean"] <= 1.0
+        assert len(cv[name]["acc5"]["folds"]) == 3
+        assert cv[name]["acc5"]["ci95_half"] >= 0.0
+    assert cv["fusion"]["acc5"]["mean"] >= cv["image_only"]["acc5"]["mean"] - 0.2
+
+    rb = payload["robustness"]
+    assert 0.0 <= rb["baseline"]["acc5"] <= 1.0
+    assert len(rb["grid"]) == 12  # 3 个噪声档 × (基线缺失 0% + 3 个缺失率)
+    for g in rb["grid"]:
+        assert 0.0 <= g["acc5"] <= 1.0
+        assert g["image_noise"] in (0.10, 0.25, 0.50)
+        assert g["missing_rate"] in (0.0, 0.10, 0.30, 0.50)
+    assert payload["data_type"] == "synthetic_simulated"
+
+    mp = os.path.join(str(out), "validation.json")
+    assert os.path.exists(mp) and os.path.exists(os.path.join(str(out), "cv_box.png"))
+    assert os.path.exists(os.path.join(str(out), "robustness_curve.png"))
+    with open(mp, encoding="utf-8") as f:
+        assert json.load(f)["cv"]["folds"] == 3

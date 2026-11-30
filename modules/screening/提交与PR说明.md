@@ -48,7 +48,19 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - 合成数据生成、温度校准、红旗规则、逐特征贡献解释
 - 推理接口 health / model-info / infer / review，真实 HTTP 冒烟通过
 - 测试集 n=500：融合 acc5 0.992，仅影像 0.876，仅症状 0.958
-- 18 个融合用例 + 11 个采集用例，共 29 passed
+- 22 个融合用例 + 11 个采集用例，共 33 passed
+```
+
+提交信息示例（commit 3）：
+
+```text
+feat(screening): 影像路径白名单 + 交叉验证与鲁棒性下界
+
+- preprocess 增加 resolve_within：本地影像只允许读 image_root 之下，越界 40002
+- infer 相对路径按 image_root 解析；model-info 暴露 image_policy
+- 新增 fusion/validate.py：5 折 CV（每类 600）与缺失/噪声扫描，产出 validation.json 与两张图
+- 融合 acc5 0.9803 ± 0.0100（CV）；症状缺失 30% → 0.75，影像加性噪声 0.5σ 仅 -0.8pp
+- 33 passed（22 融合 + 11 采集）
 ```
 
 ## 3. PR 标题与正文模板
@@ -67,7 +79,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - 合成数据生成、训练脚本、推理接口、演示脚本
 
 ## 验证
-- `pytest tests fusion/tests -q` → 29 passed（18 融合 + 11 采集）
+- `pytest tests fusion/tests -q` → 33 passed（22 融合 + 11 采集）
 - 真实 uvicorn 冒烟：health / model-info / infer 200，缺主诉 422，未知 record_id 404
 - 指标见 docs/05-实验报告.md；测试细节见 fusion/测试记录.md
 
@@ -89,7 +101,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - [ ] 不含真实患者信息、影像、密钥（已扫描：无）
 - [ ] 无 >2MB 文件（当前最大为 `fusion/artifacts/sample_images.png` 1.2MB，属合成样例展示图，可提交）
 - [ ] `.gitignore` 已覆盖 `.venv-04/`、`data/*.db`、`*.pt` 等权重格式
-- [ ] 文档与代码口径一致（31 维影像 / 29 维症状 / 60 维融合；29 用例）
+- [ ] 文档与代码口径一致（31 维影像 / 29 维症状 / 60 维融合；33 用例）
 - [ ] `docs/07-未完成项说明.md` 已随提交附上
 
 ## 5. 操作步骤（具备 git 后）
@@ -131,9 +143,10 @@ git push -u origin feature/yangrenjie-screening
 | 证据 | 位置 |
 |---|---|
 | 第 1 项 11 用例运行输出 | `测试记录.md` |
-| 融合 13 用例 + HTTP 冒烟 | `fusion/测试记录.md` |
+| 融合 22 用例 + HTTP 冒烟（含路径白名单） | `fusion/测试记录.md` |
 | 指标、消融、误差、校准 | `docs/05-实验报告.md`、`fusion/artifacts/metrics.json` |
 | 数据构成与许可 | `docs/04-数据与许可说明.md` |
 | 接口约定与真实响应 | `docs/03-接口约定.md`、`docs/06-推理接口.md` |
 | 未完成项 | `docs/07-未完成项说明.md` |
 | 混淆矩阵 / 样例图 | `fusion/artifacts/confusion_matrix.png`、`sample_images.png` |
+| 交叉验证与鲁棒性下界 | `fusion/artifacts/validation.json`、`cv_box.png`、`robustness_curve.png` |
