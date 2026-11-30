@@ -68,6 +68,16 @@
   .prio.high{background:var(--red-soft);color:var(--red)}
   .prio.medium{background:var(--amber-soft);color:var(--amber)}
   .prio.low{background:var(--green-soft);color:var(--green)}
+  .confchip{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700}
+  .confchip.high{background:var(--green-soft);color:var(--green)}
+  .confchip.medium{background:var(--amber-soft);color:var(--amber)}
+  .confchip.low{background:var(--red-soft);color:var(--red)}
+  .band{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;font-weight:700}
+  .band.high{background:var(--teal-soft);color:var(--teal)}
+  .band.medium{background:#eff6ff;color:#1d4ed8}
+  .band.low{background:#f1f5f9;color:#6b7280}
+  .gatenote{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--red-soft);
+            color:var(--red);font-size:12px;line-height:1.5}
   .probs{display:flex;flex-direction:column;gap:7px}
   .prow{display:grid;grid-template-columns:112px 1fr 52px;gap:10px;align-items:center;font-size:12px}
   .prow .track{height:9px;border-radius:99px;background:#f1f5f9;overflow:hidden}
@@ -147,9 +157,10 @@
       <div>
         <span class="label">最可能类别</span>
         <div id="topclass" class="topclass">—</div>
+        <div id="conf" class="confchip high">—</div>
       </div>
       <div>
-        <span class="label">高风险概率（OLK+OSF+OCA）</span>
+        <span class="label">高风险档位（OLK+OSF+OCA）</span>
         <div id="risk" class="risk">—</div>
         <div class="bar"><i id="riskbar"></i></div>
       </div>
@@ -158,8 +169,9 @@
         <div id="priority" class="prio low">—</div>
       </div>
     </div>
+    <div id="gatenote" class="gatenote" hidden></div>
 
-    <h3>五类概率</h3>
+    <h3>五类概率档位 <button id="btnRaw" class="ghost" style="font-size:11px;padding:2px 8px;margin-left:6px">显示原始数值</button></h3>
     <div id="probs" class="probs"></div>
 
     <h3>红旗线索 <span id="flagcount" class="chip">0 条</span></h3>
@@ -244,8 +256,10 @@ const SAMPLE = {"code":0,"message":"融合推理完成（辅助提示，需医�
    "prior_lesion_history":"none","white_patch":"yes","red_patch":"no","nonhealing_ulcer":"yes","mass":"yes",
    "bleeding":"no","mucosal_striae":"no","burning_sensation":"no","mouth_opening_limitation":"mild",
    "mouth_opening_mm":42,"lymph_node":"unilateral","pain_nrs":2,"ulcer_days":88}},
- "result":{"class_probs":{"Normal":0.0,"OLK":0.0,"OLP":0.0,"OSF":0.0,"OCA":1.0},"top_class":"OCA",
-   "risk_prob":1.0,"priority":"high","review_required":true,
+ "result":{"class_probs":{"Normal":0.0,"OLK":0.0,"OLP":0.0,"OSF":0.0,"OCA":1.0},
+   "probability_bands":{"Normal":"low","OLK":"low","OLP":"low","OSF":"low","OCA":"high"},
+   "top_class":"OCA","top1_top2_margin":1.0,"confidence":"high",
+   "risk_prob":1.0,"risk_band":"high","priority":"high","priority_gated":false,"review_required":true,
    "rule_flags":[
      {"level":"high","flag":"溃疡超过两周不愈并伴肿块/出血/淋巴结肿大，属需优先复核的组合征象",
       "evidence_fields":["nonhealing_ulcer","mass","bleeding","lymph_node"]},
@@ -265,7 +279,7 @@ const SAMPLE = {"code":0,"message":"融合推理完成（辅助提示，需医�
  "disclaimer":"本结果为辅助提示，不构成诊断结论，必须由医生复核。"}};
 
 const $ = id => document.getElementById(id);
-const state = {payload:SAMPLE.data, source:"offline", images:[], decision:null};
+const state = {payload:SAMPLE.data, source:"offline", images:[], decision:null, showRaw:false};
 
 function fmt(key,val){
   if(val===null||val===undefined||val==="") return "—";
@@ -306,22 +320,41 @@ function render(data, sourceLabel){
   } else { wb.hidden=true; }
 
   const r = data.result;
+  const BAND_CN = {high:"高",medium:"中",low:"低"};
+  const CONF_CN = {high:"高",medium:"中",low:"低"};
   $("topclass").textContent = (CLASS_CN[r.top_class]||r.top_class);
-  $("risk").textContent = (r.risk_prob*100).toFixed(1)+"%";
+  const conf = $("conf");
+  conf.className = "confchip " + (r.confidence||"high");
+  conf.textContent = "置信度 " + (CONF_CN[r.confidence]||"—") +
+    (r.top1_top2_margin!==undefined ? "（top1−top2 = "+r.top1_top2_margin.toFixed(3)+"）" : "");
+  const rb = r.risk_band || r.priority || "low";
+  $("risk").textContent = BAND_CN[rb] || rb;
+  $("risk").style.color = rb==="high" ? "#dc2626" : (rb==="medium" ? "#d97706" : "#15803d");
   $("riskbar").style.width = Math.min(100, r.risk_prob*100)+"%";
-  $("riskbar").style.background = r.priority==="high" ? "#dc2626" : (r.priority==="medium" ? "#d97706" : "#16a34a");
+  $("riskbar").style.background = rb==="high" ? "#dc2626" : (rb==="medium" ? "#d97706" : "#16a34a");
   const pr = $("priority");
   pr.className = "prio "+(r.priority||"low");
   pr.textContent = ({high:"高 · 优先复核",medium:"中 · 尽快复核",low:"低 · 常规随访"})[r.priority] || r.priority;
+  const gn = $("gatenote");
+  if (r.priority_gated){
+    gn.hidden = false;
+    gn.textContent = "类别区分度不足：最可能类别与次优仅差 "+(r.top1_top2_margin??0).toFixed(3)+
+      "，复核优先级已由「"+(BAND_CN[r.risk_band]||r.risk_band)+"」降为「"+(BAND_CN[r.priority]||r.priority)+"」，建议人工判读或补拍影像。";
+  } else { gn.hidden = true; }
 
+  const bands = r.probability_bands || {};
   const probs = $("probs"); probs.innerHTML="";
   CLASSES.forEach(c=>{
     const p = r.class_probs[c] ?? 0;
+    const b = bands[c] || "medium";
     const row = document.createElement("div");
     row.className = "prow"+(c===r.top_class?" top":"");
+    const val = state.showRaw
+      ? '<span class="val">'+(p*100).toFixed(1)+'%</span>'
+      : '<span class="band '+b+'">'+(BAND_CN[b]||b)+'</span>';
     row.innerHTML = '<span class="name">'+c+' <span style="color:#9ca3af">'+CLASS_CN[c]+'</span></span>'+
-      '<div class="track"><div class="fill" style="width:'+(p*100).toFixed(1)+'%;background:'+CLASS_COLOR[c]+'"></div></div>'+
-      '<span class="val">'+(p*100).toFixed(1)+'%</span>';
+      '<div class="track"><div class="fill" style="width:'+Math.min(100,p*100).toFixed(1)+'%;background:'+CLASS_COLOR[c]+'"></div></div>'+
+      val;
     probs.appendChild(row);
   });
 
@@ -411,6 +444,12 @@ $("file").addEventListener("change", e=>{
 
 $("btnClearImg").onclick = ()=>{ state.images=[]; renderThumbs(); };
 
+$("btnRaw").onclick = ()=>{
+  state.showRaw = !state.showRaw;
+  $("btnRaw").textContent = state.showRaw ? "隐藏原始数值" : "显示原始数值";
+  render(state.payload, state.source);
+};
+
 $("btnCheck").onclick = async ()=>{
   try{
     const r = await fetch(API_BASE+"/api/v1/fusion/health", {cache:"no-store"});
@@ -462,7 +501,11 @@ $("btnSave").onclick = ()=>{
     mode: state.payload.mode,
     top_class: state.payload.result.top_class,
     risk_prob: state.payload.result.risk_prob,
+    risk_band: state.payload.result.risk_band,
     priority: state.payload.result.priority,
+    priority_gated: state.payload.result.priority_gated,
+    confidence: state.payload.result.confidence,
+    top1_top2_margin: state.payload.result.top1_top2_margin,
     model_version: state.payload.model.version
   };
   const list = records(); list.push(rec);

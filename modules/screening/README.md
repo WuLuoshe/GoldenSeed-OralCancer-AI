@@ -18,10 +18,10 @@
 | `docs/08-复核页面.md` | 医生复核台的使用方式、交互与限制 | 第 2 项 |
 | `提交与PR说明.md` | 分支规划、commit/PR 文案、入仓检查清单、操作步骤 | 两项 |
 | `测试记录.md` | 第 1 项 11 个用例的实际运行结果 | 第 1 项 |
-| `fusion/测试记录.md` | 融合 14 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
+| `fusion/测试记录.md` | 融合 18 个用例 + 真实 HTTP 冒烟记录 | 第 2 项 |
 | `api/` | 采集服务原型（FastAPI + SQLite） | 第 1 项 |
 | `fusion/` | 预处理、特征、合成数据、模型、训练、推理接口、演示 | 第 2 项 |
-| `tests/`、`fusion/tests/` | 接口与融合自动化测试（pytest，共 25 用例） | 两项 |
+| `tests/`、`fusion/tests/` | 接口与融合自动化测试（pytest，共 29 用例） | 两项 |
 
 ## 快速开始
 
@@ -80,9 +80,10 @@ modules/screening/
 │   ├── model.py             # 融合模型、双分支消融、温度校准、贡献解释、持久化
 │   ├── train.py             # 训练/评估入口（三组指标 + 图件 + 产物）
 │   ├── api.py               # 推理接口（health / model-info / infer / review）
+│   ├── scoring.py           # 概率分档与置信度门控（API 与 demo 共用）
 │   ├── demo.py              # 单例演示
 │   ├── static/              # 医生复核台 review.html 与渲染截图
-│   ├── tests/               # 14 个用例
+│   ├── tests/               # 18 个用例
 │   ├── 测试记录.md
 │   └── artifacts/           # 训练产物（已入库，可由 fusion.train 再生）
 ├── tests/
@@ -104,6 +105,8 @@ modules/screening/
 ## 已知限制
 
 - 融合模型在合成数据上训练，指标只能说明流程可运行，**不代表临床性能**；概率在合成样例上接近饱和。
+- 接口因此默认按 `probability_bands` 分档展示，并用 `top1_top2_margin < 0.10` 做低置信门控（降一档优先级并留痕）；阈值是经验默认值，未用真实数据验证。
+- `POST /infer` 请求体为 pydantic `InferRequest`，字段说明以 `/openapi.json` 为准，不靠文档手工维护。
 - 影像编码器为统计特征基线，尚未接入 BiomedCLIP / DINOv3。
 - 推理接口无鉴权、无速率限制，禁止暴露公网。
 

@@ -48,7 +48,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - 合成数据生成、温度校准、红旗规则、逐特征贡献解释
 - 推理接口 health / model-info / infer / review，真实 HTTP 冒烟通过
 - 测试集 n=500：融合 acc5 0.992，仅影像 0.876，仅症状 0.958
-- 14 个融合用例 + 11 个采集用例，共 25 passed
+- 18 个融合用例 + 11 个采集用例，共 29 passed
 ```
 
 ## 3. PR 标题与正文模板
@@ -67,7 +67,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - 合成数据生成、训练脚本、推理接口、演示脚本
 
 ## 验证
-- `pytest tests fusion/tests -q` → 25 passed（14 融合 + 11 采集）
+- `pytest tests fusion/tests -q` → 29 passed（18 融合 + 11 采集）
 - 真实 uvicorn 冒烟：health / model-info / infer 200，缺主诉 422，未知 record_id 404
 - 指标见 docs/05-实验报告.md；测试细节见 fusion/测试记录.md
 
@@ -89,7 +89,7 @@ feat(screening): 多模态融合与辅助提示（合成数据验证）
 - [ ] 不含真实患者信息、影像、密钥（已扫描：无）
 - [ ] 无 >2MB 文件（当前最大为 `fusion/artifacts/sample_images.png` 1.2MB，属合成样例展示图，可提交）
 - [ ] `.gitignore` 已覆盖 `.venv-04/`、`data/*.db`、`*.pt` 等权重格式
-- [ ] 文档与代码口径一致（31 维影像 / 29 维症状 / 60 维融合；25 用例）
+- [ ] 文档与代码口径一致（31 维影像 / 29 维症状 / 60 维融合；29 用例）
 - [ ] `docs/07-未完成项说明.md` 已随提交附上
 
 ## 5. 操作步骤（具备 git 后）

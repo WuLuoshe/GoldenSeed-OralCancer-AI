@@ -15,10 +15,13 @@ import sys
 
 import numpy as np
 import yaml
-from fastapi import Body, FastAPI
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCREENING_ROOT = os.path.dirname(HERE)
@@ -30,10 +33,55 @@ from api import fields as fd  # noqa: E402  （复用第 1 项字段字典）
 from .features import image_features, symptom_features, symptom_rule_flags  # noqa: E402
 from .model import CLASSES, FusionModel, risk_prob  # noqa: E402
 from .preprocess import ImageError, load_image, to_array  # noqa: E402
+from .scoring import band as _band  # noqa: E402
+from .scoring import gate as _gate  # noqa: E402
 
 CONFIG_PATH = os.path.join(HERE, "config.yaml")
 DEFAULT_DB = os.path.join(SCREENING_ROOT, "data", "triage.db")
 REVIEW_PAGE = os.path.join(HERE, "static", "review.html")
+
+EXAMPLE_RECORD = {
+    "patient_code": "SIM-OCA-026886", "sex": "female", "age": 67,
+    "chief_complaint": "口腔溃疡久不愈，伴疼痛/肿块", "lesion_site": "tongue",
+    "lesion_duration_days": 188, "smoking": "current", "smoking_pack_years": 56,
+    "alcohol": "never", "betel_quid": "current", "betel_years": 11,
+    "prior_lesion_history": "none", "white_patch": "yes", "red_patch": "no",
+    "nonhealing_ulcer": "yes", "mass": "yes", "bleeding": "no",
+    "mucosal_striae": "no", "burning_sensation": "no",
+    "mouth_opening_limitation": "mild", "mouth_opening_mm": 42,
+    "lymph_node": "unilateral", "pain_nrs": 2, "ulcer_days": 88,
+}
+
+
+class InferRequest(BaseModel):
+    """融合推理请求体。
+
+    取代原先的裸 dict，使 /openapi.json 自动生成字段说明，前端可直接对接，
+    不必再靠《06-推理接口.md》手工抄字段。
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"record": EXAMPLE_RECORD, "images": []}},
+    )
+
+    record: dict[str, Any] | None = Field(
+        default=None,
+        description="第 1 项采集记录（33 字段）。与 record_id 二选一，同时传时以 record 为准。",
+    )
+    record_id: str | None = Field(
+        default=None,
+        description="已保存的采集记录 ID；服务端从第 1 项 SQLite 读取 payload。",
+    )
+    patient_code: str | None = Field(
+        default=None,
+        description="患者编号，仅用于响应回显；传 record_id 时自动带出。",
+    )
+    images: list[str] = Field(
+        default_factory=list,
+        description="口内影像数组，最多 inference.max_images 张；每项为本地路径或 data URI（data:image/png;base64,...）。为空则退化为仅症状模式。",
+    )
+
+
 
 
 def _ok(data, message="ok"):
@@ -77,6 +125,8 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
     thresholds = infer_cfg.get("priority_thresholds", {})
     th_high = float(thresholds.get("high", 0.65))
     th_med = float(thresholds.get("medium", 0.35))
+    conf_cfg = infer_cfg.get("confidence", {})
+    bands = infer_cfg.get("probability_bands", {})
     disclaimer = infer_cfg.get("disclaimer", "本结果为辅助提示，不构成诊断结论，必须由医生复核。")
 
     mp = (model_path or os.environ.get("FUSION_MODEL")
@@ -94,6 +144,13 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
                   version=str(cfg.get("version", "0.1.0")))
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                        allow_headers=["*"])  # 原型阶段允许本地联调
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request, exc: RequestValidationError):
+        """请求体不符合 InferRequest 时，仍返回统一 envelope（40002），而非 FastAPI 默认 detail。"""
+        return _err(40002, "请求体不符合接口约定，请对照 /openapi.json 的 InferRequest",
+                    {"errors": [{"loc": ".".join(str(x) for x in e.get("loc", [])),
+                                "msg": e.get("msg")} for e in exc.errors()]}, 422)
 
     @app.get("/api/v1/fusion/health")
     def health():
@@ -124,17 +181,21 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
             "feature": model.meta.get("feature"),
             "not_for_clinical": True,
             "priority_thresholds": {"high": th_high, "medium": th_med},
+            "confidence_thresholds": {"low_margin": float(conf_cfg.get("low_margin", 0.10)),
+                                     "medium_margin": float(conf_cfg.get("medium_margin", 0.25))},
+            "probability_bands": {"low": float(bands.get("low", 0.10)),
+                                 "medium": float(bands.get("medium", 0.50))},
             "disclaimer": disclaimer,
         })
 
     @app.post("/api/v1/fusion/infer")
-    def infer(req: dict = Body(...)):
+    def infer(req: InferRequest):
         if model is None:
             return _err(50301, "融合模型未加载，请先运行 python -m fusion.train", None, 503)
 
-        record_id = req.get("record_id")
-        record = req.get("record")
-        patient_code = req.get("patient_code")
+        record_id = req.record_id
+        record = req.record
+        patient_code = req.patient_code
 
         if record_id:
             row = _load_record(db, str(record_id))
@@ -153,9 +214,7 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
                 {"missing_blocking": [{"field": n, "label": fd.FIELD_MAP[n]["label"]} for n in blocking]},
                 422)
 
-        images = req.get("images") or []
-        if not isinstance(images, list):
-            return _err(40002, "images 必须是数组（路径或 data URI）", None, 422)
+        images = req.images
         if len(images) > max_images:
             return _err(40002, f"影像数量超限：最多 {max_images} 张", {"count": len(images)}, 422)
 
@@ -175,8 +234,12 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
         sym_vec = symptom_features(record)
         probs = model.predict_proba(np.asarray([img_vec]), np.asarray([sym_vec]))[0]
         risk = float(risk_prob(probs))
-        priority = "high" if risk >= th_high else ("medium" if risk >= th_med else "low")
-        top_class = CLASSES[int(probs.argmax())]
+        risk_band = "high" if risk >= th_high else ("medium" if risk >= th_med else "low")
+        order = np.argsort(probs)[::-1]
+        top_class = CLASSES[int(order[0])]
+        margin = float(probs[order[0]] - probs[order[1]])
+        # 置信度门控：类别区分度不足时降一档优先级，避免“高置信假象”推高复核顺位
+        confidence, priority, gated = _gate(risk_band, margin, conf_cfg)
         missing_warn = [n for n in fd.RECORD_WARN_FIELDS if _empty(record.get(n))]
 
         limitations = [
@@ -191,6 +254,10 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
         if missing_warn:
             limitations.append(
                 f"采集记录有 {len(missing_warn)} 项提醒级缺失字段（{', '.join(missing_warn)}），可能降低可靠性。")
+        if gated:
+            limitations.insert(0,
+                f"最可能类别（{top_class}）与次优类别概率仅差 {margin:.3f}，类别区分度不足，"
+                f"复核优先级已由 {risk_band} 降为 {priority}，建议人工判读或补拍影像。")
 
         data = {
             "patient_code": patient_code,
@@ -202,9 +269,14 @@ def create_app(config_path: str | None = None, model_path: str | None = None,
             },
             "result": {
                 "class_probs": {c: round(float(p), 4) for c, p in zip(CLASSES, probs)},
+                "probability_bands": {c: _band(float(p), bands) for c, p in zip(CLASSES, probs)},
                 "top_class": top_class,
+                "top1_top2_margin": round(margin, 4),
+                "confidence": confidence,
                 "risk_prob": round(risk, 4),
+                "risk_band": risk_band,
                 "priority": priority,
+                "priority_gated": gated,
                 "review_required": True,
                 "rule_flags": symptom_rule_flags(record),
                 "contributions": model.explain(img_vec, sym_vec),

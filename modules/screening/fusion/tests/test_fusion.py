@@ -26,6 +26,7 @@ from fusion.api import create_app as create_fusion_app  # noqa: E402
 from fusion.features import (IMAGE_FEATURE_NAMES, SYMPTOM_FEATURE_NAMES,  # noqa: E402
                              image_features, symptom_features)
 from fusion.model import CLASSES  # noqa: E402
+from fusion.scoring import band, confidence, gate  # noqa: E402
 from fusion.train import train_model  # noqa: E402
 from api.app import create_app as create_screening_app  # noqa: E402
 
@@ -90,6 +91,23 @@ def test_symptom_dim_and_unknown_vs_missing():
     assert v_full.shape == (29,) and v_miss.shape == (29,)
     idx = SYMPTOM_FEATURE_NAMES.index("smoking")
     assert v_full[idx] != v_miss[idx]  # “已询问 unknown”与“未采集”必须可区分
+
+
+# ---------------- 分档与置信度门控 ----------------
+
+def test_scoring_band_and_gate():
+    cfg = {"low_margin": 0.10, "medium_margin": 0.25}
+    bands = {"low": 0.10, "medium": 0.50}
+    assert band(0.05, bands) == "low"
+    assert band(0.20, bands) == "medium"
+    assert band(0.80, bands) == "high"
+    assert confidence(0.30, cfg) == "high"
+    assert confidence(0.15, cfg) == "medium"
+    assert confidence(0.03, cfg) == "low"
+    # 门控：仅 low 置信降一档，且 low 档不再继续降
+    assert gate("high", 0.03, cfg) == ("low", "medium", True)
+    assert gate("medium", 0.12, cfg) == ("medium", "medium", False)
+    assert gate("low", 0.03, cfg) == ("low", "low", True)
 
 
 # ---------------- 合成数据 ----------------
@@ -214,6 +232,53 @@ def test_infer_multiple_images(trained, tmp_path):
     assert data["mode"] == "multimodal_multi"
     assert data["inputs"]["image_count"] == 2
     assert any("2 张影像" in x for x in data["limitations"])
+
+
+def test_infer_exposes_confidence_and_bands(trained, tmp_path):
+    """置信度门控与概率分档：字段齐全、档位合法、降档与 gated 标记一致。"""
+    db = str(tmp_path / "triage.db")
+    record_id, _ = _seed_screening(db)
+    client = TestClient(create_fusion_app(model_path=trained["model"], db_path=db))
+    img = _data_uri(data_sim.synth_image("OLK", random.Random(21)))
+    resp = client.post("/api/v1/fusion/infer", json={"record_id": record_id, "images": [img]})
+    assert resp.status_code == 200, resp.text
+    r = resp.json()["data"]["result"]
+
+    assert 0.0 <= r["top1_top2_margin"] <= 1.0
+    assert r["confidence"] in {"high", "medium", "low"}
+    assert set(r["probability_bands"]) == set(CLASSES)
+    assert set(r["probability_bands"].values()) <= {"low", "medium", "high"}
+    assert r["risk_band"] in {"high", "medium", "low"}
+    # 门控：仅当 confidence=low 才允许降档
+    assert r["priority_gated"] == (r["confidence"] == "low")
+    if r["priority_gated"]:
+        assert r["priority"] != r["risk_band"]
+    else:
+        assert r["priority"] == r["risk_band"]
+
+
+def test_infer_request_schema_in_openapi(trained, tmp_path):
+    """请求体已换成 pydantic 模型，OpenAPI 必须能自动描述字段。"""
+    client = TestClient(create_fusion_app(model_path=trained["model"],
+                                          db_path=str(tmp_path / "empty.db")))
+    spec = client.get("/openapi.json").json()
+    op = spec["paths"]["/api/v1/fusion/infer"]["post"]
+    ref = op["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+    assert ref.endswith("/InferRequest")
+    props = spec["components"]["schemas"]["InferRequest"]["properties"]
+    assert {"record", "record_id", "patient_code", "images"} <= set(props)
+
+
+def test_infer_rejects_malformed_body(trained, tmp_path):
+    """请求体类型错误（images 非数组）→ 422 / 40002 统一 envelope，而不是 FastAPI 默认 detail。"""
+    client = TestClient(create_fusion_app(model_path=trained["model"],
+                                          db_path=str(tmp_path / "empty.db")))
+    resp = client.post("/api/v1/fusion/infer",
+                       json={"record_id": "whatever", "images": "not-a-list"})
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == 40002
+    assert body["data"]["errors"]
 
 
 def test_infer_rejects_unusable_image(trained, tmp_path):

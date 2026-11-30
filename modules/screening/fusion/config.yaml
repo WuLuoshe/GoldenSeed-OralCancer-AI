@@ -20,5 +20,13 @@ inference:
   priority_thresholds:
     high: 0.65
     medium: 0.35
+  # 类别置信度：top1 与 top2 的概率差（margin）低于阈值时，判定类别区分度不足
+  confidence:
+    low_margin: 0.10
+    medium_margin: 0.25
+  # 概率分档展示：前端按档位展示，原始百分比折叠到详情，避免“100%”被误读为确诊
+  probability_bands:
+    low: 0.10
+    medium: 0.50
   review_required: true
   disclaimer: "本结果为辅助提示，不构成诊断结论，必须由医生复核。"
