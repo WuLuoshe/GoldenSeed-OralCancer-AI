@@ -26,6 +26,7 @@ from .schema_v2 import triage_override
 from .schema_v3 import audit_log
 from .storage import seal, storage, unseal
 from .tasks import comparable, enqueue, image_allowed, passed, task_output, triage_inputs
+from .breast_routes import router as breast_router
 from .ct_routes import router as ct_router
 from .v1_routes import router as v1_router
 from .workspace_routes import router as workspace_router
@@ -45,6 +46,7 @@ app.router.route_class = JSONInputRoute
 app.include_router(v1_router)
 app.include_router(ct_router)
 app.include_router(workspace_router)
+app.include_router(breast_router)
 All = Annotated[Actor, Depends(roles("screener","clinician","admin"))]
 ImageReaders = Annotated[Actor, Depends(roles("screener","clinician","admin","patient"))]
 Capture = Annotated[Actor, Depends(roles("screener","admin"))]
@@ -63,7 +65,7 @@ async def health() -> dict[str,str]:
     try:
         async with engine.connect() as conn:
             revision = await conn.scalar(text("SELECT version_num FROM alembic_version"))
-        if revision != "0007":
+        if revision != "0008":
             raise RuntimeError("Wrong schema revision")
     except Exception:
         fail(503,"NOT_READY","Database or migration not ready")

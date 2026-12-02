@@ -11,8 +11,10 @@ from .auth import Actor, roles
 from .contracts import FollowupOut, ImageOut
 from .db import engine, uid
 from .domain import fail, patient_access, record
+from .breast_routes import LesionNature, ManagementStage
 from .schema_v1 import ai_task, encounter, followup_plan, image, patient
 from .schema_v4 import model_review
+from .schema_v8 import breast_clinical_profile
 
 router = APIRouter(prefix="/v1", tags=["staff workspace"])
 Staff = Annotated[Actor, Depends(roles("screener", "clinician", "admin"))]
@@ -26,6 +28,8 @@ class PatientSummary(BaseModel):
     id: UUID
     age: int
     sex: Literal["female", "male", "other", "unknown"]
+    lesion_nature: LesionNature = "pending"
+    management_stage: ManagementStage = "stage1_assessment"
     created_at: datetime
 
 
@@ -90,7 +94,18 @@ def screening_query(actor):
 
 @router.get("/patients", response_model=Page[PatientSummary])
 async def list_patients(actor: Staff, limit: Limit = 25, cursor: Cursor = None):
-    query = select(patient.c.id, patient.c.age, patient.c.sex, patient.c.created_at).where(*visible_cases(actor))
+    query = (
+        select(
+            patient.c.id,
+            patient.c.age,
+            patient.c.sex,
+            func.coalesce(breast_clinical_profile.c.lesion_nature, "pending").label("lesion_nature"),
+            func.coalesce(breast_clinical_profile.c.management_stage, "stage1_assessment").label("management_stage"),
+            patient.c.created_at,
+        )
+        .outerjoin(breast_clinical_profile, breast_clinical_profile.c.patient_id == patient.c.id)
+        .where(*visible_cases(actor))
+    )
     async with engine.begin() as conn:
         page = await read_page(conn, query, patient.c.created_at, patient.c.id, limit, cursor)
         await record(conn, actor, "list_records", "patient", uid(), count=len(page["items"]))

@@ -486,7 +486,7 @@ def test_workspace_pagination_and_ownership(system, monkeypatch):
     patient_page = get("patients", "clinician", limit=1)
     next_page = get("patients", "clinician", limit=1, cursor=patient_page["next_cursor"])
     assert next_page["items"][0]["id"] != patient_page["items"][0]["id"]
-    assert set(patient_page["items"][0]) == {"id", "age", "sex", "created_at"}
+    assert set(patient_page["items"][0]) == {"id", "age", "sex", "lesion_nature", "management_stage", "created_at"}
     get("patients", expected_status=422, limit=101)
     get("patients", expected_status=422, cursor="invalid")
 
@@ -631,3 +631,81 @@ def test_ct_consent_geometry_views_and_marker_roundtrip(system, monkeypatch):
     assert client.post(route, content=payload, headers=ct_headers).status_code == 409
     assert client.get(f"/v1/{base}/volume", headers=actors["clinician"]).status_code == 409
     assert client.get(route.split("?")[0], headers=actors["clinician"]).json() == []
+
+
+def test_breast_clinical_profile_fields_and_rbac(system):
+    client, actors = system
+    pid_benign, _ = visit(client, actors)
+    pid_malignant, _ = visit(client, actors)
+
+    # Default uninitialized profile
+    default = client.get(f"/v1/patients/{pid_benign}/breast-profile", headers=actors["clinician"])
+    assert default.status_code == 200, default.text
+    assert default.json()["is_initialized"] is False
+    assert default.json()["lesion_nature"] == "pending"
+    assert default.json()["management_stage"] == "stage1_assessment"
+
+    # Screener cannot modify clinician breast profile
+    benign_payload = {
+        "lesion_nature": "benign",
+        "management_stage": "stage2_benign",
+        "er_status": None,
+        "pr_status": None,
+        "her2_status": None,
+        "ki67_percent": None,
+        "molecular_subtype": None,
+        "pcr_response": "not_applicable",
+        "recurrence_risk_score": 0.08,
+        "recurrence_risk_level": "low",
+        "clinical_summary": "模拟良性乳腺纤维腺瘤，建议定期观察随访。",
+    }
+    assert client.put(
+        f"/v1/patients/{pid_benign}/breast-profile", json=benign_payload, headers=actors["screener"]
+    ).status_code == 403
+
+    # Clinician saves benign and malignant profiles
+    r_benign = client.put(
+        f"/v1/patients/{pid_benign}/breast-profile", json=benign_payload, headers=actors["clinician"]
+    )
+    assert r_benign.status_code == 200, r_benign.text
+    assert r_benign.json()["is_initialized"] is True
+    assert r_benign.json()["lesion_nature"] == "benign"
+
+    malignant_payload = {
+        "lesion_nature": "malignant",
+        "management_stage": "stage2_malignant",
+        "er_status": "positive",
+        "er_percent": 80.0,
+        "pr_status": "positive",
+        "pr_percent": 65.0,
+        "her2_status": "2+",
+        "ki67_percent": 30.0,
+        "molecular_subtype": "Luminal B",
+        "pcr_response": "non_pCR",
+        "recurrence_risk_score": 0.42,
+        "recurrence_risk_level": "medium",
+        "clinical_summary": "模拟浸润性导管癌，已记录免疫组化分型与新辅助疗效评估。",
+    }
+    r_malig = client.put(
+        f"/v1/patients/{pid_malignant}/breast-profile", json=malignant_payload, headers=actors["clinician"]
+    )
+    assert r_malig.status_code == 200, r_malig.text
+    body = r_malig.json()
+    assert body["er_status"] == "positive" and body["ki67_percent"] == 30.0
+    assert body["pcr_response"] == "non_pCR" and body["recurrence_risk_score"] == pytest.approx(0.42)
+
+    # Workspace patient list reflects lesion_nature and management_stage
+    listing = client.get("/v1/patients?limit=100", headers=actors["clinician"]).json()["items"]
+    by_id = {item["id"]: item for item in listing}
+    assert by_id[pid_benign]["lesion_nature"] == "benign"
+    assert by_id[pid_benign]["management_stage"] == "stage2_benign"
+    assert by_id[pid_malignant]["lesion_nature"] == "malignant"
+    assert by_id[pid_malignant]["management_stage"] == "stage2_malignant"
+
+    # Enrolled patient can read their own breast profile
+    portal = post(client, actors, f"patients/{pid_malignant}/portal-account", {"password": "demo-password-123"}, who="admin")
+    pt_token = client.post("/v1/auth/token", json={"username": portal["username"], "password": "demo-password-123"}).json()["access_token"]
+    me = client.get("/v1/patients/me/breast-profile", headers={"Authorization": f"Bearer {pt_token}"})
+    assert me.status_code == 200, me.text
+    assert me.json()["molecular_subtype"] == "Luminal B"
+
