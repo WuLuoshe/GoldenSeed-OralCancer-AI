@@ -1,3 +1,4 @@
+import AnimatedCheckbox from '../../AnimatedCheckbox'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Users } from '@phosphor-icons/react'
 import type { DemoPatient } from '../../../data/patientsDemo'
@@ -42,8 +43,7 @@ export default function PatientTable({ page, selectedIds, onToggle, onTogglePage
           <thead>
             <tr>
               <th className="dw-pc__col-check" scope="col">
-                <input
-                  type="checkbox"
+                <AnimatedCheckbox
                   checked={allSelected}
                   aria-label="选择当前页全部患者"
                   onChange={event => onTogglePage(pageIds, event.target.checked)}
@@ -64,8 +64,7 @@ export default function PatientTable({ page, selectedIds, onToggle, onTogglePage
               return (
                 <tr className={selected ? 'is-selected' : undefined} key={patient.id} onClick={() => navigate(doctorPatientRecordPath(patient.id))}>
                   <td className="dw-pc__col-check" data-label="选择" onClick={event => event.stopPropagation()}>
-                    <input
-                      type="checkbox"
+                    <AnimatedCheckbox
                       checked={selected}
                       aria-label={`选择 ${patient.name}`}
                       onChange={() => onToggle(patient.id)}

@@ -7,5 +7,6 @@
 - mouth-reference.png：HRA / NIH3D公开模型预览，CC BY4.0。仅为素材审计参考，未被页面引用；交付前移至忽略的tmp，不发布。
 - Noto Sans SC Variable：SIL OFL1.1，通过 @fontsource-variable/noto-sans-sc 本地分段加载。
 - Phosphor Icons：MIT，通过 @phosphor-icons/react；品牌标记采用 FirstAid 图标，与其他图标一致。
+- login-doctor.jpg / login-patient.jpg：本项目原创角色插画，2026-11-09 由 Codex 内置图像生成能力产出（同一渲染风格、光影与蓝白配色成对生成），描绘虚构的医生与就诊者角色，非真实人物、非第三方作品改编。原始 PNG 生成件保留在本机临时目录未入库；交付为 900px 宽 JPEG，背景压成与登录左栏相同的 #f0f6ff 以消除边界。仅用于 /staff/login 与 /patient/login 左侧视觉。
 页面 /credits 提供署名及许可链接。
 

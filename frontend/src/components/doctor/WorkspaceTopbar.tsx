@@ -78,7 +78,7 @@ export default function WorkspaceTopbar({ activeKey, activeLabel, roleLabel, onE
             className="icon-button dw-account-button"
             aria-label="演示身份与退出"
             aria-expanded={accountOpen}
-            aria-controls="dw-account-popover"
+            aria-controls={accountOpen ? 'dw-account-popover' : undefined}
             onClick={() => setAccountOpen(open => !open)}
           >
             <UserCircle size={24} aria-hidden="true" />

@@ -126,6 +126,13 @@
 .auth-brand-panel .model-canvas{inset:0 0 25px}
 .auth-brand-panel .visual-bottom{left:20px;right:20px;bottom:0}
 .auth-brand-panel .visual-bottom>span{font-size:9px}
+/* 角色化登录插画（FE-05）：沿用原三维示意的槽位与伸缩方式；
+   插画背景与面板同为 #f0f6ff，因此图片边缘不留可见边界。 */
+.auth-brand-panel .auth-role-illustration{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;margin:20px -30px 10px;flex:1 0 300px;min-height:300px}
+.auth-role-illustration img{width:100%;flex:1;min-height:240px;object-fit:contain;object-position:bottom center}
+.auth-role-illustration figcaption{margin:0;color:var(--subtle);font-size:10px;line-height:1.6;text-align:center}
+.auth-role-fallback{display:grid;place-items:center;gap:10px;flex:1;min-height:240px;padding:18px;border:1px dashed var(--line);border-radius:14px;background:var(--surface);color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:700px){.auth-brand-panel .auth-role-illustration{display:none}}
 .auth-brand-bottom{display:flex;justify-content:space-between;gap:15px;margin-top:25px;font-size:9px;color:#4e6b91}
 .auth-brand-bottom a{text-decoration:underline}
 .auth-form-panel{display:flex;align-items:center;justify-content:center;flex-direction:column;padding:42px 48px 20px;min-width:0}
