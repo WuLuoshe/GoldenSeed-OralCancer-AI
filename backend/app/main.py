@@ -27,6 +27,7 @@ from .schema_v3 import audit_log
 from .storage import seal, storage, unseal
 from .tasks import comparable, enqueue, image_allowed, passed, task_output, triage_inputs
 from .breast_routes import router as breast_router
+from .breast_triage.routes import router as breast_triage_router
 from .ct_routes import router as ct_router
 from .v1_routes import router as v1_router
 from .workspace_routes import router as workspace_router
@@ -47,6 +48,7 @@ app.include_router(v1_router)
 app.include_router(ct_router)
 app.include_router(workspace_router)
 app.include_router(breast_router)
+app.include_router(breast_triage_router)
 All = Annotated[Actor, Depends(roles("screener","clinician","admin"))]
 ImageReaders = Annotated[Actor, Depends(roles("screener","clinician","admin","patient"))]
 Capture = Annotated[Actor, Depends(roles("screener","admin"))]
