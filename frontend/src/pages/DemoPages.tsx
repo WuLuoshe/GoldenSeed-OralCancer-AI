@@ -1,5 +1,5 @@
 import AnimatedCheckbox from '../components/AnimatedCheckbox'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, SignOut, ShieldCheck, FolderOpen, UserCheck, Info, LockKey, CheckCircle } from '@phosphor-icons/react'
 import Brand from '../components/Brand'
@@ -9,6 +9,7 @@ import { demoDestination, helpContext, helpReturnPath, loginPath } from '../serv
 import { useSession } from '../services/SessionContext'
 import { NotFound } from './Details'
 import DoctorWorkspace from './doctor/DoctorWorkspace'
+const WsiWorkspace = lazy(() => import('./WsiWorkspace'))
 
 export function Workspace() {
   const { role } = useParams()
@@ -21,7 +22,8 @@ export function Workspace() {
   if (!canAccess(session.role, role)) return <AccessDenied/>
   if (role === 'patient' && !session.profileConfirmed) return <Navigate to="/patient/confirm-profile" replace/>
   if (role === 'doctor') return <DoctorWorkspace onExit={() => { setLeaving(true); setSession(null) }}/>
-  const future = role === 'imaging' ? ['独立影像工作区', '影像与报告协同', '与医生工作区共享基础组件'] : ['移动端优先的患者体验', '康复记录与随访入口', '具体页面布局待团队讨论']
+  if (role === 'imaging') return <Suspense fallback={<p role="status">正在打开病理切片工作台…</p>}><WsiWorkspace onExit={() => { setLeaving(true); setSession(null) }}/></Suspense>
+  const future = ['移动端优先的患者体验', '康复记录与随访入口', '具体页面布局待团队讨论']
   return <main className="workspace-page" id="main-content" tabIndex={-1}>
     <a className="skip-link" href="#workspace-content">跳到工作台内容</a>
     <div className="workspace-top container"><Brand/><div className="workspace-user"><span className="status-badge">{roleNames[role]} · 演示身份</span><button className="text-button" onClick={() => { setLeaving(true); setSession(null) }}><SignOut size={17}/>退出演示</button></div></div>

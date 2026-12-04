@@ -30,6 +30,7 @@ from .breast_routes import router as breast_router
 from .ct_routes import router as ct_router
 from .v1_routes import router as v1_router
 from .workspace_routes import router as workspace_router
+from .wsi_routes import router as wsi_router
 
 log = logging.getLogger(__name__)
 ERRORS = {401:"Authentication required",403:"Role denied",404:"Object not accessible",
@@ -47,6 +48,7 @@ app.include_router(v1_router)
 app.include_router(ct_router)
 app.include_router(workspace_router)
 app.include_router(breast_router)
+app.include_router(wsi_router)
 All = Annotated[Actor, Depends(roles("screener","clinician","admin"))]
 ImageReaders = Annotated[Actor, Depends(roles("screener","clinician","admin","patient"))]
 Capture = Annotated[Actor, Depends(roles("screener","admin"))]
