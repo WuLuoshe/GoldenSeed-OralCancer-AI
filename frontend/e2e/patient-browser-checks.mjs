@@ -85,7 +85,7 @@ try {
     await page.getByText('图片整体过暗，请在均匀光线下重新拍摄', { exact: true }).waitFor()
     await page
       .getByLabel('选择口腔照片', { exact: true })
-      .setInputFiles(path.join(frontend, 'public/assets/mouth-anatomy.png'))
+      .setInputFiles(path.join(frontend, 'public/assets/breast-anatomy.svg'))
     await page.getByText('基础质量校验通过', { exact: false }).waitFor()
     await page.getByLabel('异常持续时间').selectOption('不足 1 周')
     await page.getByLabel('当前疼痛情况').selectOption('无疼痛')
@@ -140,7 +140,7 @@ try {
     await page.getByLabel('资料类型').selectOption('病理报告')
     await page
       .getByLabel('选择附件', { exact: true })
-      .setInputFiles(path.join(frontend, 'public/assets/mouth-anatomy.png'))
+      .setInputFiles(path.join(frontend, 'public/assets/breast-anatomy.svg'))
     await page.getByText('基础质量校验通过', { exact: false }).waitFor()
     await page.getByRole('button', { name: '保存到档案' }).click()
     await page.getByRole('heading', { name: '虚构病理资料演示' }).waitFor()

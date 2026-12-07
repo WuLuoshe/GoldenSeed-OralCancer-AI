@@ -709,3 +709,42 @@ def test_breast_clinical_profile_fields_and_rbac(system):
     assert me.status_code == 200, me.text
     assert me.json()["molecular_subtype"] == "Luminal B"
 
+
+def test_breast_workflow_shared_feedback_and_permissions(system):
+    client, actors = system
+    pid, _ = visit(client, actors)
+    other, _ = visit(client, actors)
+    portal = post(client, actors, f'patients/{pid}/portal-account', {'password': 'workflow-password-123'}, who='admin')
+    token = client.post('/v1/auth/token', json={'username': portal['username'], 'password': 'workflow-password-123'}).json()['access_token']
+    patient_headers = {'Authorization': 'Bearer ' + token}
+    assert client.get(f'/v1/workflow/patients/{other}', headers=patient_headers).status_code == 404
+    assert client.post(f'/v1/workflow/patients/{pid}/events', headers=patient_headers,
+        json={'kind':'followup_plan','title':'forged','notes':'denied','date':'2026-12-20T10:00:00Z'}).status_code == 403
+    plan = post(client, actors, f'workflow/patients/{pid}/events',
+        {'kind':'followup_plan','title':'演示复查安排','notes':'人工录入','date':'2026-12-20T10:00:00Z'}, who='clinician')
+    feedback = client.post(f'/v1/workflow/patients/{pid}/events', headers=patient_headers,
+        json={'kind':'feedback','title':'患者反馈','notes':'虚构症状记录','pain':2,'related_id':plan['id']})
+    assert feedback.status_code == 201, feedback.text
+    review = post(client, actors, f'workflow/patients/{pid}/events',
+        {'kind':'task_complete','title':'医生复评','notes':'虚构复评','related_id':feedback.json()['id']}, who='clinician')
+    timeline = client.get(f'/v1/workflow/patients/{pid}', headers=patient_headers).json()
+    assert {event['id'] for event in timeline['events']} >= {plan['id'], feedback.json()['id'], review['id']}
+    assert client.post(f'/v1/workflow/patients/{other}/events', headers=patient_headers,
+        json={'kind':'message','title':'forged','notes':'denied'}).status_code == 404
+    assert client.post(f'/v1/workflow/patients/{pid}/events', headers=patient_headers,
+        json={'kind':'feedback','title':'invalid score','pain':99}).status_code == 422
+
+
+def test_breast_workflow_document_validation_and_isolation(system):
+    import base64
+    client, actors = system
+    pid, _ = visit(client, actors)
+    other, _ = visit(client, actors)
+    document = post(client, actors, f'workflow/patients/{pid}/events',
+        {'kind':'document','title':'仿真检查报告','filename':'demo.pdf','mime':'application/pdf',
+         'content':base64.b64encode(b'%PDF-1.4\n%%EOF').decode(),'notes':'虚构文件'})
+    assert client.get(f'/v1/workflow/patients/{pid}/files/{document["id"]}', headers=actors['clinician']).status_code == 200
+    assert client.get(f'/v1/workflow/patients/{other}/files/{document["id"]}', headers=actors['clinician']).status_code == 404
+    assert client.post(f'/v1/workflow/patients/{pid}/events', headers=actors['screener'],
+        json={'kind':'document','title':'invalid','mime':'image/png','content':base64.b64encode(b'<svg/>').decode()}).status_code == 422
+    assert client.post('/v1/demo-session', json={'role':'clinician'}).status_code == 403

@@ -75,16 +75,16 @@ export function Header() {
   </div></header>
 }
 export function Footer() {
-  return <footer className="site-footer"><div className="container"><div className="footer-main"><div className="footer-brand"><Brand /><p>以医学为基础，以 AI 为驱动。<br />连接口腔癌全周期健康管理。</p><span className="caption">大学生竞赛科研原型</span></div><div><h2>探索平台</h2><Link to="/platform">平台概览</Link><Link to="/technology">AI 技术</Link><Link to="/research">科研创新</Link></div><div><h2>与我们连接</h2><Link to="/about">团队与项目</Link><p>联系方式 · 待补充</p><Link to="/credits">素材来源与授权</Link></div><div className="footer-action"><h2>开启演示体验</h2><Link to="/login" className="button button-secondary">进入系统 <ArrowRight size={17}/></Link><button className="text-button" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>返回顶部 <ArrowUp size={16}/></button></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} 口腔智护 · OralCare Intelligence</span><span>科研演示用途，不用于临床决策</span></div></div></footer>
+  return <footer className="site-footer"><div className="container"><div className="footer-main"><div className="footer-brand"><Brand /><p>以医学为基础，以 AI 为驱动。<br />连接乳腺癌全周期健康管理。</p><span className="caption">大学生竞赛科研原型</span></div><div><h2>探索平台</h2><Link to="/platform">平台概览</Link><Link to="/technology">AI 技术</Link><Link to="/research">科研创新</Link></div><div><h2>与我们连接</h2><Link to="/about">团队与项目</Link><p>联系方式 · 待补充</p><Link to="/credits">素材来源与授权</Link></div><div className="footer-action"><h2>开启演示体验</h2><Link to="/login" className="button button-secondary">进入系统 <ArrowRight size={17}/></Link><button className="text-button" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>返回顶部 <ArrowUp size={16}/></button></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} 乳腺智护 · BreastCare Intelligence</span><span>科研演示用途，不用于临床决策</span></div></div></footer>
 }
 export function PageEffects() {
   const { pathname, hash, key } = useLocation()
   useEffect(() => {
     const title: Record<string, string> = {
       '/': '平台首页', '/platform': '平台概览', '/technology': 'AI 技术', '/research': '科研创新', '/about': '关于我们', '/credits': '素材来源与授权',
-      '/care/screening': '癌前智能筛查', '/care/diagnosis': '癌中辅助诊疗', '/care/rehabilitation': '癌后康复管理'
+      '/care/screening': '检查与诊断评估', '/care/diagnosis': '按病变性质管理', '/care/rehabilitation': '随访与康复'
     }
-    document.title = (title[pathname.replace(/\/+$/, '') || '/'] || '页面未找到') + ' · 口腔智护'
+    document.title = (title[pathname.replace(/\/+$/, '') || '/'] || '页面未找到') + ' · 乳腺智护'
     if (hash) {
       requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView())
     } else {

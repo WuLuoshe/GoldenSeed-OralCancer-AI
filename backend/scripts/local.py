@@ -19,6 +19,7 @@ def main():
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require_private(root)
     env = staff_environment()
+    env.setdefault('LOCAL_WORKFLOW_DEMO', '1')
     staff_passwords(env, STAFF_NAMES)
     for var,filename in (("OBJECT_MAP_KEY","object-map"),("JWT_SECRET","jwt")):
         file = root / filename

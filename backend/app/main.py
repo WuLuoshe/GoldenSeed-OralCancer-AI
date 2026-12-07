@@ -27,6 +27,7 @@ from .schema_v3 import audit_log
 from .storage import seal, storage, unseal
 from .tasks import comparable, enqueue, image_allowed, passed, task_output, triage_inputs
 from .breast_routes import router as breast_router
+from .breast_workflow import router as breast_workflow_router
 from .ct_routes import router as ct_router
 from .v1_routes import router as v1_router
 from .workspace_routes import router as workspace_router
@@ -36,7 +37,7 @@ ERRORS = {401:"Authentication required",403:"Role denied",404:"Object not access
     408:"Request body timeout",409:"Business precondition or version conflict",413:"Request body too large",
     415:"Unsupported image type",422:"Invalid request",429:"Rate limit exceeded",
     500:"Internal error",503:"Service unavailable"}
-app = FastAPI(title="口腔智护 · Local demo", version="0.1.0",
+app = FastAPI(title="乳腺智护 · Local demo", version="0.1.0",
     description="Local-only nonclinical prototype. Bearer JWT. Use Idempotency-Key on image and task submissions.",
     responses={code:{"model":C.Error,"description":desc} for code,desc in ERRORS.items()},
     openapi_url=None, redoc_url=None, docs_url=None)
@@ -47,6 +48,7 @@ app.include_router(v1_router)
 app.include_router(ct_router)
 app.include_router(workspace_router)
 app.include_router(breast_router)
+app.include_router(breast_workflow_router)
 All = Annotated[Actor, Depends(roles("screener","clinician","admin"))]
 ImageReaders = Annotated[Actor, Depends(roles("screener","clinician","admin","patient"))]
 Capture = Annotated[Actor, Depends(roles("screener","admin"))]
@@ -65,7 +67,7 @@ async def health() -> dict[str,str]:
     try:
         async with engine.connect() as conn:
             revision = await conn.scalar(text("SELECT version_num FROM alembic_version"))
-        if revision != "0008":
+        if revision != "0009":
             raise RuntimeError("Wrong schema revision")
     except Exception:
         fail(503,"NOT_READY","Database or migration not ready")

@@ -2,6 +2,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
+from sqlalchemy import insert
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -12,6 +13,8 @@ from .db import engine, now, one, reserve_sqlite_write
 from .domain import owned_patient, record, upsert
 from .http_guard import JSONInputRoute
 from .schema_v8 import breast_clinical_profile
+from .schema_v9 import workflow_event
+from .db import uid
 
 router = APIRouter(prefix="/v1", tags=["breast profile"], route_class=JSONInputRoute)
 Staff = Annotated[Actor, Depends(roles("screener", "clinician", "admin"))]
@@ -112,6 +115,12 @@ async def upsert_breast_profile(pid: UUID, data: BreastProfileIn, actor: Review)
             .on_conflict_do_update(index_elements=["patient_id"], set_=update_fields)
         )
         await conn.execute(stmt)
+        await conn.execute(insert(workflow_event).values(
+            id=uid(), patient_id=str(pid), author_id=actor.id, role=actor.role,
+            kind='review', title='医生复核临床档案', created_at=now(),
+            detail={'notes': data.clinical_summary, 'lesion_nature': data.lesion_nature,
+                    'management_stage': data.management_stage,
+                    'clinical_profile': data.model_dump(mode='json')}))
         await record(
             conn,
             actor,
