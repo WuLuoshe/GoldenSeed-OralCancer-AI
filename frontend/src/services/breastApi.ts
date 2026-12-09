@@ -1,3 +1,14 @@
+import { resolveMockResponse } from './mockDemoData'
+
+const demoEnv = (
+  import.meta as ImportMeta & {
+    env?: { DEV?: boolean; VITE_DEMO_FALLBACK?: string }
+  }
+).env
+/** 仅开发环境或显式开启演示兜底时启用，生产环境默认关闭 */
+export const demoFallbackEnabled =
+  Boolean(demoEnv?.DEV) || demoEnv?.VITE_DEMO_FALLBACK === 'true'
+
 export type BreastProfile = {
   patient_id: string
   lesion_nature: 'pending' | 'benign' | 'malignant' | 'excluded'
@@ -14,10 +25,17 @@ export type BreastProfile = {
   recurrence_risk_level: string | null
   clinical_summary: string
 }
+export type DiseaseStage = 'STAGE_1' | 'STAGE_2' | 'STAGE_3'
+export type LesionType = 'PENDING' | 'BENIGN' | 'MALIGNANT' | 'EXCLUDED'
+
 export type BreastCase = {
   id: string
   age: number
   sex: string
+  name?: string | null
+  attending_doctor?: string | null
+  diseaseStage?: DiseaseStage
+  lesionType?: LesionType
   profile: BreastProfile
 }
 export type WorkflowEvent = {
@@ -42,6 +60,8 @@ export type Workflow = {
     id: string
     age: number
     sex: string
+    name?: string | null
+    attending_doctor?: string | null
     risk_factors: Record<string, boolean>
   }
   profile: BreastProfile
@@ -67,6 +87,42 @@ export const natureLabels: Record<string, string> = {
   benign: '确诊良性肿瘤',
   malignant: '确诊恶性肿瘤',
   excluded: '排除肿瘤'
+}
+export const lesionTypeLabels: Record<LesionType, string> = {
+  PENDING: '待定',
+  BENIGN: '良性',
+  MALIGNANT: '恶性',
+  EXCLUDED: '排除肿瘤'
+}
+export const diseaseStageLabels: Record<DiseaseStage, string> = {
+  STAGE_1: '第一阶段：检查与诊断',
+  STAGE_2: '第二阶段：治疗与评估',
+  STAGE_3: '第三阶段：随访与康复'
+}
+export function lesionTypeOf(profile: BreastProfile): LesionType {
+  return profile.lesion_nature.toUpperCase() as LesionType
+}
+export function diseaseStageOf(profile: BreastProfile): DiseaseStage {
+  if (
+    profile.management_stage === 'stage2_benign' ||
+    profile.management_stage === 'stage2_malignant'
+  )
+    return 'STAGE_2'
+  if (
+    profile.management_stage === 'stage3_followup' ||
+    profile.management_stage === 'closed'
+  )
+    return 'STAGE_3'
+  return 'STAGE_1'
+}
+export function lesionNatureOf(lesionType: LesionType) {
+  return lesionType.toLowerCase() as BreastProfile['lesion_nature']
+}
+export function managementStageOf(lesionType: LesionType) {
+  if (lesionType === 'BENIGN') return 'stage2_benign'
+  if (lesionType === 'MALIGNANT') return 'stage2_malignant'
+  if (lesionType === 'EXCLUDED') return 'closed'
+  return 'stage1_assessment'
 }
 export const stageLabels: Record<string, string> = {
   stage1_assessment: '检查与诊断评估',
@@ -122,7 +178,8 @@ export async function breastApi<T>(
     })
     const result = await response.json()
     if (!response.ok) {
-      if (response.status === 401) sessionStorage.removeItem(BREAST_SESSION)
+      if (response.status === 401 && !demoFallbackEnabled)
+        sessionStorage.removeItem(BREAST_SESSION)
       const labels: Record<number, string> = {
         401: '登录已过期，请重新登录',
         403: '当前身份无权执行此操作',
@@ -138,6 +195,18 @@ export async function breastApi<T>(
     }
     return result as T
   } catch (error) {
+    if (demoFallbackEnabled) {
+      const mock = resolveMockResponse(path, method, body)
+      if (mock !== undefined) {
+        console.warn(
+          '[演示兜底] 后端接口不可用，已切换为本地演示数据：',
+          method,
+          path,
+          error
+        )
+        return mock as T
+      }
+    }
     if (
       error instanceof TypeError ||
       (error instanceof DOMException && error.name === 'AbortError')

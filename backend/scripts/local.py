@@ -28,7 +28,7 @@ def main():
                 f.write(secrets.token_hex(32))
         require_private(file)
         env.setdefault(var,file.read_text(encoding="ascii").strip())
-    env.setdefault("DATABASE_URL","sqlite+aiosqlite:///"+(root/"oral.db").resolve().as_posix())
+    env.setdefault("DATABASE_URL","sqlite+aiosqlite:///"+(root/"breastcare.db").resolve().as_posix())
     subprocess.run([sys.executable,"-m","alembic","upgrade","head"],env=env,check=True)
     worker = subprocess.Popen([sys.executable,"-m","app.worker"],env=env)
     api = subprocess.Popen([sys.executable,"-m","uvicorn","app.main:app","--host","127.0.0.1",

@@ -6,6 +6,12 @@ export const navigation = [
   { label: '科研创新', id: 'research', path: '/research' },
   { label: '关于我们', id: 'about', path: '/about' }
 ]
+/** 首页长卷导航：三项对应纵向四幕中的前三个可视区块。 */
+export const primaryNavigation = [
+  { label: '平台概览', id: 'section-overview' },
+  { label: '核心流程', id: 'section-journey' },
+  { label: '角色体验', id: 'section-roles' }
+]
 export const careModules = [
   { slug: 'screening', title: '检查与诊断评估', english: 'SCREENING', icon: Scan, summary: '让早期关注，有迹可循。', description: '围绕乳腺影像、病变识别与动态追踪，探索面向早期筛查的辅助流程。', tags: ['乳腺影像', '病变识别', '动态追踪'], image: '/assets/breast-anatomy.svg', imageLabel: '乳腺组织观察与区域标注示意', detail: '未来连接乳腺影像与筛查记录，保留人工训练标注、AI 预测和医生复核三类信息的区别。未经医生审核的结果不能作为诊断结论。', entry: 'doctor' },
   { slug: 'diagnosis', title: '按病变性质管理', english: 'DIAGNOSIS ASSISTANCE', icon: Cube, summary: '让多源信息，汇聚成线索。', description: '关联影像、病理报告与分子特征，支持良恶性双路径诊疗管理。', tags: ['ER / PR / HER2', 'Ki-67', 'pCR 疗效'], image: '/assets/breast-anatomy.svg', imageLabel: '报告与临床字段关联示意', detail: '支持 ER、PR、HER2、Ki-67、分子分型与 pCR 字段登记，由医生复核后保存，患者只读查看。', entry: 'imaging' },

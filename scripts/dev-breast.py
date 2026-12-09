@@ -27,7 +27,7 @@ try:
         raise RuntimeError('Backend did not become ready within one minute.')
     # Seed only a fresh database, so demonstrations retain their previous timeline.
     import sqlite3
-    database = backend / 'runtime' / 'oral.db'
+    database = backend / 'runtime' / 'breastcare.db'
     with sqlite3.connect(database) as connection:
         count = connection.execute('SELECT COUNT(*) FROM breast_clinical_profile').fetchone()[0]
     if count == 0:

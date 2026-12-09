@@ -1,4 +1,4 @@
-"""Persist shared breast workflow events."""
+﻿"""Persist shared breast workflow events."""
 from alembic import op
 from sqlalchemy.schema import CreateIndex, CreateTable, DropTable
 from app.schema_v9 import NEW_TABLES
@@ -11,8 +11,8 @@ def upgrade():
         for index in table.indexes:
             op.execute(CreateIndex(index))
     if op.get_context().dialect.name == 'postgresql':
-        op.execute("""DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'oral_app') THEN
-            GRANT SELECT, INSERT ON breast_workflow_event TO oral_app;
+        op.execute("""DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'breastcare_app') THEN
+            GRANT SELECT, INSERT ON breast_workflow_event TO breastcare_app;
             END IF; END $$""")
 
 def downgrade():

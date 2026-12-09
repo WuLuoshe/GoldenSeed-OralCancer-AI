@@ -446,7 +446,7 @@ async def export_patient(pid: UUID, actor: Admin, response: Response):
         timeline = await read_timeline(conn, person)
         await record(conn, actor, "export", "patient", str(pid), format="timeline_json",
                      encounter_count=len(timeline.encounters))
-    response.headers["Content-Disposition"] = 'attachment; filename="oral-care-timeline.json"'
+    response.headers["Content-Disposition"] = 'attachment; filename="breastcare-timeline.json"'
     response.headers["Cache-Control"] = "no-store"
     return timeline
 

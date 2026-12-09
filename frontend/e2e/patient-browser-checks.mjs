@@ -81,10 +81,10 @@ try {
       context.fillRect(0, 0, 400, 400)
       return canvas.toDataURL('image/png').split(',')[1]
     })
-    await page.getByLabel('选择口腔照片', { exact: true }).setInputFiles({ name: 'dark.png', mimeType: 'image/png', buffer: Buffer.from(darkImage, 'base64') })
+    await page.getByLabel('选择乳腺照片', { exact: true }).setInputFiles({ name: 'dark.png', mimeType: 'image/png', buffer: Buffer.from(darkImage, 'base64') })
     await page.getByText('图片整体过暗，请在均匀光线下重新拍摄', { exact: true }).waitFor()
     await page
-      .getByLabel('选择口腔照片', { exact: true })
+      .getByLabel('选择乳腺照片', { exact: true })
       .setInputFiles(path.join(frontend, 'public/assets/breast-anatomy.svg'))
     await page.getByText('基础质量校验通过', { exact: false }).waitFor()
     await page.getByLabel('异常持续时间').selectOption('不足 1 周')

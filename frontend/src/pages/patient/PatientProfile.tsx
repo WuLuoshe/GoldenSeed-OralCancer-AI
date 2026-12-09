@@ -111,9 +111,9 @@ export default function PatientProfile() {
               <label>
                 既往乳腺疾病史
                 <textarea
-                  name="oralHistory"
+                  name="breastHistory"
                   maxLength={2000}
-                  defaultValue={profile?.oralHistory}
+                  defaultValue={profile?.breastHistory}
                   placeholder="例如曾经的乳腺问题；无则填无"
                 />
               </label>

@@ -11,7 +11,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def system(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("oral")
+    tmp = tmp_path_factory.mktemp("breastcare")
     with pytest.MonkeyPatch.context() as env:
         passwords = {name: secrets.token_hex(24) for name in ("screener", "screener2", "admin", "clinician")}
         for name, password in passwords.items():
@@ -166,7 +166,7 @@ def test_private_metadata_and_uniform_not_found(system):
     assert "/v1/auth/token" in schema.json()["paths"]
     export = client.get(f"/v1/patients/{patient}/export", headers=actors["admin"])
     assert export.status_code == 200
-    assert export.headers["content-disposition"] == 'attachment; filename="oral-care-timeline.json"'
+    assert export.headers["content-disposition"] == 'attachment; filename="breastcare-timeline.json"'
     assert export.json()["patient"]["id"] == patient
     asyncio.run(execute(result["task_id"]))
 

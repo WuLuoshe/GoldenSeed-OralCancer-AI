@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Heartbeat, Scan, Files } from '@phosphor-icons/react'
-import CareArt from './CareArt'
 export default function MedicalVisual({
   compact = false
 }: {
@@ -17,9 +16,10 @@ export default function MedicalVisual({
         乳腺肿瘤全程管理<span className="visual-demo">软件流程示意</span>
       </div>
       <div className="bw-breast-art">
-        <CareArt
-          slug="screening"
-          caption="乳腺组织与检查区域教育示意，不对应真实病例"
+        <img
+          className="breast-education-image"
+          src="/assets/breast-anatomy.svg"
+          alt="乳腺组织结构教育示意图"
         />
       </div>
       {!compact && (
