@@ -1,10 +1,13 @@
-# 口腔智护 · 第一阶段前端
+# 第一阶段前端原型（历史版本）
+
+当前乳腺智护演示请参阅[项目首页](../README.md)。以下说明适用于本分支保留的早期原型。
+
 本地可交互科研原型；React + TypeScript + Vite。门户、业务与平台详情、模拟登录、三角色工作台占位及患者资料确认。未连接真实认证、业务 API 或医学模型。
 
 ## 启动
 Node.js 22.12+（本次实际使用24.18），npm。
 ```powershell
-cd "D:\Project\Chat GPT\AI+Cancer\GoldenSeed-OralCancer-AI\frontend"
+cd frontend  # 从仓库根目录执行
 npm ci
 npm run dev
 ```
