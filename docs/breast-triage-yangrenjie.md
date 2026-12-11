@@ -25,11 +25,14 @@ backend/app/breast_triage/
 ├── rules.py       # 透明专家规则（命中即带中文理由）与分档决策
 ├── baseline.py    # 确定性逻辑回归基线（numpy），权重产物读取
 ├── datasets.py    # CBIS-DDSM / CMMD 本地索引适配层（缺集报兜底）
+├── cohort_convert.py  # 公开表（CBIS-DDSM Mass/Calc、导出的 CMMD）→ 训练 JSONL 纯函数适配
 ├── routes.py      # FastAPI 路由
 └── artifacts/
     └── baseline_v1.json   # 基线权重、特征名、训练来源与口径说明
-backend/scripts/breast_triage_baseline.py  # 公开集标签落地后的重训脚本
-backend/tests/test_breast_triage.py        # 模块自动化测试（10 条）
+backend/scripts/breast_triage_cohort_convert.py  # 公开表 → JSONL 队列转换 CLI
+backend/scripts/breast_triage_baseline.py        # 公开集标签落地后的重训脚本
+backend/tests/test_breast_triage.py              # 模块自动化测试（10 条）
+backend/tests/test_breast_triage_cohort_convert.py  # 转换适配测试（7 条）
 backend/tests/conftest.py                   # 测试模块间 app 模块缓存隔离
 ```
 
@@ -110,23 +113,61 @@ backend/tests/conftest.py                   # 测试模块间 app 模块缓存�
 
 公开集索引/临床表落地后：
 
-1. 按 `scripts/breast_triage_baseline.py` 上方注释准备 JSONL 队列（结构化特征 + `label: benign|malignant`）；
+1. 先把本地公开表（CBIS-DDSM `Mass Case.csv` / `Calc Case.csv`，或由 CMMD xlsx 导出的 CSV）转成训练队列：
+   ```powershell
+   .\.venv\Scripts\python.exe -m scripts.breast_triage_cohort_convert `
+       --input ..\datasets-public\cbis-mass.csv ..\datasets-public\cbis-calc.csv `
+       --output ..\datasets-public\breast_triage_cohort.jsonl
+   ```
+   转换器只做表头别名匹配、枚举归一与良/恶性标签映射；无法识别的描述项留空（按缺失编码），无标签行跳过并计入审计统计，不臆造特征。**同一病灶的 CC/MLO 两个视图按 `(patient_id, abnormality_id)` 合并成一条**，避免同一病灶被当成两条样本。
 2. 在 `backend/` 下执行：
    ```powershell
-   .\.venv\Scripts\python.exe -m scripts.breast_triage_baseline --cohort ../datasets-public/breast_triage_cohort.jsonl
+   .\.venv\Scripts\python.exe -m scripts.breast_triage_baseline `
+       --cohort ../datasets-public/breast_triage_cohort.jsonl `
+       --external ../datasets-public/cmmd_cohort.jsonl
    ```
-   脚本按 42 固定种子留出 20%，输出留出集准确率与秩和 AUC，并把 `trained_on`、`simulated=false` 与指标写回产物；
+   脚本按**患者分组**做 5 折交叉验证（`--folds` 可调），把 `trained_on`、`simulated=false` 与指标写回产物；`--external` 用训练好的权重直接推理外部队列，不参与训练。
 3. **训练集与外部测试集严格分开**：国内 CMMD 留作外部测试防域偏移，不与 CBIS-DDSM 训练集混测；指标在交付报告中单独标注来源与划分。
+
+### 切分口径（2026-12-11 修正）
+
+CBIS-DDSM / CMMD 是**病灶级**表：一个病人贡献多行（CC + MLO、左右乳）。旧的按行随机切分会把同一病灶同时放进训练集和留出集，指标虚高。现在的做法：
+
+- `build_folds` 按患者分组，任何一名患者的行只出现在同一折；
+- 先用 5 折交叉验证得到全队列的**折外预测**，再在折外预测上算指标，方差远小于单次 20% 留出；
+- 在“纯噪声特征 + 每人两条重复记录”的合成数据上对照：按行随机切平均 AUC **0.602**，按患者分组切 **0.516**。零信号数据上多出来的这 0.086，就是旧切法凭空造出的“性能”。
+
+### 指标口径
+
+产物 `holdout_metrics` 现包含：
+
+| 指标 | 说明 |
+|---|---|
+| `auc` + `bootstrap_ci_95` | 折外 AUC 与 1000 次自助抽样的 95% 区间 |
+| `at_youden` | Youden 点（敏感度+特异度−1 最大）下的混淆矩阵、敏感度、特异度、PPV、NPV、F1、准确率 |
+| `at_default_suspicious_0_65` | 沿用现有分档阈值 0.65 的操作点，便于和线上行为对照 |
+| `at_sensitivity_0_95` | 达到 95% 敏感度的最低阈值（“宁可多报不能漏”场景） |
+| `brier` | 概率校准误差 |
+| `calibration` | 10 个概率分箱的预测均值 vs 实际恶性率 |
+
+`threshold` 由折外预测取 Youden 点，属**描述性操作点**，不是独立验证集上的阈值——报告中须写明这一点。
+
+### 公司元数据库核查（2026-12-07）
+
+经 EasyConnect VPN 登录 `192.168.10.252:8000`（reader 只读）审计：该系统为科研元数据登记表，reader 仅可读 `datasets`/`process`；89 条数据集中无 CBIS-DDSM/CMMD、无钼靶良恶性逐病例标签。乳腺私有队列标签口径为复发转移、pCR、分子分型、生存/omics，**与良恶性确诊标签不同**，不能直接作为本模型标签；附件文件接口为空，原始像素在内部 NAS/SSH 节点池，Web API 不暴露。本棒 sanctioned 数据来源仍为公开 CBIS-DDSM（训练/验证）与 CMMD（外部测试）；私有数据须先确认病理良恶性字段并完成脱敏授权后再议。
 
 ## 六、测试与验收
 
 - 模块测试：`backend/tests/test_breast_triage.py`，覆盖良性倾向、可疑征象、空输入兜底、概率边界与归一、非法枚举 422、未知患者 404、模型信息、数据集兜底、不覆写医生档案、审计落痕。
-- 全量：在 `backend/` 下 `.\.venv\Scripts\python.exe -m pytest -q`，当前 **29 passed**（既有 19 + 本模块 10）。
-- 重训脚本已用 12 条可分玩具队列验证流程可跑通；玩具队列满分仅说明管线畅通，不计入任何真实指标。
+- 切分与指标测试：`backend/tests/test_breast_triage_baseline.py`，覆盖患者分组不跨折、折大小均衡、同种子可复现、无 patient_id 不误合并、混淆矩阵/敏感度/特异度/PPV/NPV、秩和 AUC、Brier、Youden 与高敏感度阈值、校准分箱计数、同病灶双视图去重、双病灶不误合并，以及 `--artifact` 指向临时路径的端到端重训。
+- 全量：在 `backend/` 下 `.\.venv\Scripts\python.exe -m pytest -q`，当前 **51 passed**（既有 19 + 分流模块 10 + 转换适配 7 + 切分与指标 15）。
+- 重训脚本已用合成队列验证流程可跑通；合成数据上的数字仅说明管线畅通，不计入任何真实指标。
+- **真实产物未被覆盖**：`artifacts/baseline_v1.json` 仍是 `simulated=true` 的演示基线，所有测试都写在临时路径。
 
 ## 七、已知局限与后续项
 
 1. 本机无 CBIS/CMMD 像素与索引，影像统计特征（肿块密度、大小连续测量等）尚未接入；当前描述字段由人工/上游录入。
 2. 基线为纯 numpy 逻辑回归，骨干网络（影像特征提取）待公开集落地后与张斌视觉线对接，不在本棒范围。
-3. 受体/病理字段在初筛阶段常为空，模型对缺失按 0 处理；后续可补缺失指示位。
-4. 外部测试集划分、混淆矩阵与校准曲线待真实标签队列落地后补齐；在此之前不发布任何临床性能数字。
+3. 受体/病理字段在初筛阶段常为空，模型对缺失按 0 处理；后续可补缺失指示位（把“未记录”和“明确阴性”分开）。
+4. 真实队列未落地，`holdout_metrics` 目前只在合成数据上跑通过；真实数字待 CBIS-DDSM / CMMD 临床表到位后补齐，在此之前不发布任何临床性能数字。
+5. 阈值目前取自折外预测的 Youden 点，仍有轻微乐观；严格做法是另切一份独立校准集或嵌套交叉验证。
